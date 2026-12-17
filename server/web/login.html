@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Семейный Иггдрасиль</title>
+<link rel="stylesheet" href="/server/web/shell.css">
+<main class="entry">
+  <section class="panel">
+    <h1>Семейный Иггдрасиль</h1>
+    <form id="request">
+      <label>Твоё имя<input name="name" required maxlength="120" autocomplete="name"></label>
+      <label>Общий код<input name="code" type="password" required maxlength="200" autocomplete="off"></label>
+      <button class="primary">Попросить доступ</button>
+    </form>
+    <p id="notice" role="status"></p>
+    <button id="reset" hidden>Начать заново</button>
+  </section>
+</main>
+<script type="module" src="/server/web/login.js"></script>
+</html>

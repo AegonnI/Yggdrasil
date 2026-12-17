@@ -1,0 +1,9 @@
+{
+  "format": "yggdrasil",
+  "schemaVersion": 0,
+  "id": "legacy-project",
+  "title": "Legacy fixture",
+  "people": [{ "id": "root", "names": { "given": "Ada" }, "biography": "", "lifeStatus": "unknown" }],
+  "relationships": [],
+  "houses": []
+}

@@ -1,0 +1,118 @@
+import assert from 'node:assert/strict';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { launchTestApp } from './electron-test.mjs';
+import { newProject, addPerson, assignSecondaryParent } from '../dist/domain.js';
+import { autoLayout } from '../dist/layout.js';
+import { encode } from '../dist/persistence.js';
+
+const output = resolve('artifacts'); await mkdir(output, { recursive: true });
+const file = resolve(output, `iteration7-${Date.now()}.ygg`), p = newProject();
+const root = addPerson(p), branch = addPerson(p, root), partner = addPerson(p, branch), a = addPerson(p, partner), b = addPerson(p, partner), second = addPerson(p), ancestor = addPerson(p);
+assignSecondaryParent(p, a, second); assignSecondaryParent(p, b, second);
+p.people.forEach((x, i) => { x.names.given = ['Основатель', 'Ветвь', 'Рагал', 'Первый ребёнок', 'Второй ребёнок', 'Аннаир', 'Далёкий предок'][i]; x.lifeStatus = 'alive'; x.birth = { year: 1850 + i * 20 }; });
+p.people[0].birth = { year: 1850, month: 5, day: 12 }; p.people[0].death = { year: 1900, month: 1, day: 3 }; p.people[0].lifeStatus = 'dead'; p.people[0].names.patronymic = 'Сохранённое отчество';
+p.people[0].additionalNames = ['Второе имя'];
+const portrait='recent-portrait';
+p.people.find(person=>person.id===second).portraitId=portrait;
+p.media.push({id:portrait,title:'Портрет',caption:'',kind:'portrait',personIds:[second],authorIds:[],
+  dataUrl:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aS1cAAAAASUVORK5CYII='});
+autoLayout(p); await writeFile(file, encode(p));
+const app = await launchTestApp({ packaged: process.env.YGG_PACKAGED_EXE }), page = await app.firstWindow(), errors = []; page.setDefaultTimeout(15000);
+page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => d.accept());
+await app.evaluate(({ dialog }, file) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] }); dialog.showSaveDialog = async () => ({ canceled: false, filePath: file }); }, file);
+async function save() { await page.locator('#save').click(); await page.waitForFunction(() => document.querySelector('#save-state').textContent === 'Все изменения сохранены'); return JSON.parse(await readFile(file, 'utf8')); }
+async function capture(name) { await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))); const bytes = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].capturePage(undefined, { stayHidden: true, stayAwake: true })).toPNG().toString('base64')); await writeFile(resolve(output, name), Buffer.from(bytes, 'base64')); }
+async function select(id) {
+  await page.locator('#fit').click(); const data = await save(), node = data.view.nodes[id], c = data.view.camera, box = await page.locator('#canvas').boundingBox();
+  await page.mouse.click(box.x + c.x + (node.x + 125) * c.zoom, box.y + c.y + (node.y + 36) * c.zoom);
+}
+try {
+  await page.locator('#open').click(); await page.locator('#open-other').click(); await page.waitForFunction(() => document.querySelector('#count').textContent.startsWith('7 '));
+  assert.equal(await page.locator('.brand').textContent(), 'YИггдрасиль'); assert.equal(await page.locator('.tools h1,.tools .intro,#reset-layout').count(), 0);
+  await page.locator('.view-settings .field-settings').click(); assert.ok(await page.locator('#editor-dialog #person-form').isVisible());
+  await page.locator('[data-field-visibility="patronymic"]').uncheck(); await page.locator('[data-field-visibility="additionalNames"]').uncheck();
+  await page.locator('#patronymic').fill('Заполнено в настройках'); await page.locator('#patronymic').blur();
+  await page.locator('#additional-names input').fill('Редкое имя'); await page.locator('#additional-names input').blur();
+  await page.locator('[data-field-visibility="given"]').uncheck();
+  await capture('iteration7-all-fields.png'); await page.locator('#dialog-close').click();
+  await page.locator('#additional-details summary').click();
+  assert.equal(await page.locator('#patronymic').isVisible(), false); assert.equal(await page.locator('#add-name').isVisible(), false);
+  let saved = await save(); assert.equal(saved.people[0].names.patronymic, 'Заполнено в настройках'); assert.deepEqual(saved.people[0].additionalNames, ['Редкое имя']);
+  await page.locator('#canvas').focus(); await page.keyboard.press('F2'); assert.equal(await page.locator('#family').evaluate(el => document.activeElement === el), true);
+  await page.locator('#parents-details summary').click();
+  const first = await page.locator('#change-primary').boundingBox(), next = await page.locator('#edit-marriages').boundingBox();
+  assert.equal(first.width, next.width); assert.ok(next.y - first.y - first.height >= 11);
+  await page.locator('.view-settings .field-settings').click(); assert.ok(await page.locator('#patronymic').isVisible()); await page.locator('#dialog-close').click();
+  await page.locator('#edit-descent').click(); await page.locator('#descent-direction').selectOption('ancestor'); await page.getByLabel('Другой человек', { exact: true }).selectOption(ancestor); await page.getByRole('button', { name: 'Добавить связь «потомок»', exact: true }).click();
+  assert.match(await page.locator('#dialog-body').textContent(), /Далёкий предок.*→ потомок: Основатель/); await page.locator('#dialog-close').click();
+  saved = await save(); assert.equal(saved.descentLinks.length, 1); assert.equal(saved.relationships.length, p.relationships.length);
+  await page.locator('#undo').click(); assert.equal((await save()).descentLinks.length, 0); await page.locator('#redo').click();
+  await page.locator('#show-stats').click();
+  await page.locator('#sex-list').click(); assert.ok(await page.locator('.person-result').count()); await page.locator('#dialog-close').click();
+  await page.locator('#event-density').click();
+  assert.match(await page.locator('#density-coverage').textContent(), /Учтено 2 из 14/); assert.equal(await page.locator('#event-density-chart path').count(), 2);
+  await page.locator('#density-precision').selectOption('year'); assert.match(await page.locator('#density-coverage').textContent(), /Учтено 8 из 14/);
+  await page.locator('#density-style').selectOption('histogram'); assert.ok(await page.locator('#event-histogram button').count());
+  await page.locator('#density-style').selectOption('density');
+  await page.locator('#density-mode').selectOption('death'); assert.equal(await page.locator('#event-density-chart path').count(), 1); await capture('iteration7-density.png'); await page.locator('#dialog-close').click(); await page.locator('#close-stats').click();
+  await page.locator('.view-settings summary').click(); await page.locator('#calendar-settings').click(); await page.locator('#fantasy-enabled').check(); await page.locator('#fantasy-current-year').fill('2000'); await page.locator('#calendar-apply').click();
+  assert.equal(await page.locator('#date-help').isVisible(), false); await page.locator('#date-help-button').hover(); assert.equal(await page.locator('#date-help').isVisible(), true); assert.match(await page.locator('#date-help').textContent(), /Год выбранной эры/);
+  await page.locator('#fit').click(); saved = await save(); assert.equal(saved.view.nodes[second].y, saved.view.nodes[partner].y); assert.ok(Math.abs(saved.view.nodes[second].x - saved.view.nodes[partner].x) <= 305);
+  await select(second); await capture('iteration7-layout.png');
+  await page.locator('#preferences').click(); await page.locator('input[name=interface-layout][value=horizontal] + span').click(); await page.locator('#preferences').click(); await capture('iteration7-horizontal.png');
+  if (!(await page.locator('#parents-details').evaluate(el=>el.open))) await page.locator('#parents-details summary').click();
+  await page.locator('#edit-marriages').click();
+  await page.getByRole('button',{name:'Добавить брак'}).click();
+  await page.getByLabel('Супруг / супруга',{exact:true}).selectOption(ancestor);
+  await page.locator('#dialog-close').click();
+  await select(a);
+  await page.locator('#tree-search').click();
+  await page.getByRole('searchbox',{name:'Поиск карточки'}).fill('Аннаир');
+  await page.locator('#dialog-close').click();
+  await page.locator('#change-secondary').click();
+  const recent = page.locator('#parent-recent-cards .relative-card');
+  assert.match(await recent.first().textContent(),/Далёкий предок/);
+  assert.equal(await recent.filter({hasText:'Первый ребёнок'}).count(),0);
+  await page.locator('#mother').selectOption({value:''});
+  await page.locator('#tree-search').click();
+  await page.getByRole('searchbox',{name:'Поиск карточки'}).fill('Аннаир');
+  await page.locator('.person-result').filter({hasText:'Аннаир'}).click();
+  await select(a);
+  await page.locator('#change-secondary').click();
+  const recentParent = recent.filter({hasText:'Аннаир'});
+  await recentParent.waitFor();
+  assert.match(await recent.first().textContent(),/Аннаир/);
+  assert.equal(await page.locator('#parent-search').inputValue(),'');
+  assert.equal(await recentParent.locator('canvas').count(),1);
+  assert.match(await recentParent.locator('small').last().textContent(),/1950/);
+  assert.equal(await recentParent.evaluate(el=>el.style.getPropertyValue('--card-stroke')),'#9b8b55');
+  await recentParent.click();
+  const assignedAgain=await save();
+  assert.equal(assignedAgain.relationships.find(r=>r.childId===a && r.role==='secondary').parentId,second);
+
+  await page.locator('#preferences').click();
+  assert.equal(await page.locator('#ui-font').inputValue(),'pt-serif');
+  assert.equal(await page.locator('#tree-font').isChecked(),true);
+  await page.locator('input[name=interface-layout][value=vertical] + span').click();
+  const widths=async()=>Promise.all(['.tools','#canvas','.inspector'].map(selector=>page.locator(selector).evaluate(el=>el.clientWidth)));
+  const beforeWidths=await widths();
+  await page.getByRole('checkbox',{name:'Показывать родственников в левом меню'}).check();
+  await page.locator('#preferences').click();
+  const related=page.locator('.tools #relatives-panel');
+  assert.equal(await related.evaluate(el=>el.previousElementSibling.contains(document.querySelector('#keyboard-help-button'))),true);
+  assert.equal(await page.locator('.tools #birth-map').isVisible(),true);
+  assert.deepEqual(await widths(),beforeWidths);
+  assert.deepEqual((await related.locator('.relative-jump').allTextContents()).map(label=>label.split(' · ')[0]),['Рагал','Аннаир']);
+  await save();
+  await related.getByRole('button',{name:/Аннаир/}).click();
+  assert.match(await page.locator('#person-heading').textContent(),/Аннаир/);
+  assert.equal(await page.locator('#save-state').textContent(),'Все изменения сохранены');
+  assert.equal(await related.getByRole('button',{name:/Первый ребёнок/}).isVisible(),true);
+  await related.getByRole('button',{name:/Первый ребёнок/}).click();
+  const expected = await save(); await page.locator('#open').click(); await page.locator('#open-other').click(); await page.waitForFunction(() => document.querySelector('#save-state').textContent === 'Проект открыт');
+  saved = await save(); assert.deepEqual(saved.view.hiddenFields, expected.view.hiddenFields); assert.deepEqual(saved.descentLinks, expected.descentLinks); assert.deepEqual(saved.people, expected.people);
+  await page.locator('.view-settings .field-settings').click(); assert.ok(await page.locator('#person-form').isVisible()); await page.locator('#dialog-close').click();
+  assert.deepEqual(errors, []); console.log('PASS: clean UI, all-field editor, persistent visibility and hidden values, equal spaced buttons, descent links/undo/reopen, event density, date tooltip, co-parent placement and both panel layouts');
+} catch (e) { console.error(e); await capture('iteration7-failure.png').catch(() => {}); process.exitCode = 1; }
+finally { await app.evaluate(({ app }) => app.exit(0)).catch(() => {}); }

@@ -1,0 +1,98 @@
+{
+  "format": "yggdrasil",
+  "schemaVersion": 3,
+  "id": "v2-tree",
+  "title": "Version 0.2 tree",
+  "people": [
+    {
+      "id": "p1",
+      "names": {
+        "given": "Иван"
+      },
+      "sex": "male",
+      "suffixMode": "auto",
+      "lifeStatus": "unknown",
+      "biography": "",
+      "houseId": "h"
+    },
+    {
+      "id": "p2",
+      "names": {},
+      "sex": "unknown",
+      "suffixMode": "auto",
+      "lifeStatus": "unknown",
+      "biography": "",
+      "houseId": "h"
+    },
+    {
+      "id": "p3",
+      "names": {
+        "given": "Алексей",
+        "middle": "Луи"
+      },
+      "sex": "unknown",
+      "suffixMode": "manual",
+      "lifeStatus": "unknown",
+      "biography": "Старая биография",
+      "extension": {
+        "keep": true
+      }
+    }
+  ],
+  "relationships": [
+    {
+      "id": "r1",
+      "kind": "parent-child",
+      "parentId": "p1",
+      "childId": "p2",
+      "order": 0
+    },
+    {
+      "id": "r2",
+      "kind": "parent-child",
+      "parentId": "p3",
+      "childId": "p2",
+      "order": 0,
+      "role": "mother"
+    }
+  ],
+  "houses": [
+    {
+      "id": "h",
+      "name": "Дом",
+      "color": "#ddcc55"
+    }
+  ],
+  "view": {
+    "nodes": {
+      "p1": {
+        "x": 17,
+        "y": 29,
+        "pinned": true
+      },
+      "p2": {
+        "x": 320,
+        "y": 0,
+        "pinned": false
+      }
+    },
+    "camera": {
+      "x": 80,
+      "y": 120,
+      "zoom": 1
+    },
+    "settings": {
+      "yearsOnly": false,
+      "showPatronymic": true,
+      "showAge": true,
+      "showSuffix": true
+    },
+    "filter": "all",
+    "layoutMode": "basic",
+    "childOrder": {
+      "p1": [
+        "p2"
+      ]
+    }
+  }
+}

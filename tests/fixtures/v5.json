@@ -1,0 +1,21 @@
+{
+  "format": "yggdrasil",
+  "schemaVersion": 5,
+  "id": "v5-calendar-migration",
+  "title": "Даты без придуманной точности",
+  "people": [
+    { "id": "p1", "names": { "given": "Первый" }, "sex": "unknown", "suffixMode": "auto", "lifeStatus": "dead", "biography": "", "birth": { "range": [{ "year": 1900 }, { "year": 1902, "approximate": true }] }, "death": { "alternatives": [{ "year": 1980 }, { "year": 1981 }] }, "extension": { "keep": true } },
+    { "id": "p2", "names": {}, "sex": "unknown", "suffixMode": "auto", "lifeStatus": "unknown", "biography": "", "birth": { "month": 5, "day": 12 } }
+  ],
+  "relationships": [],
+  "houses": [],
+  "media": [],
+  "marriages": [{ "id": "m1", "partnerIds": ["p1", "p2"], "start": { "year": 1930 }, "end": { "month": 6 } }],
+  "view": {
+    "nodes": { "p1": { "x": 17, "y": 29, "pinned": true }, "p2": { "x": 350, "y": 0, "pinned": false } },
+    "camera": { "x": 80, "y": 120, "zoom": 1 },
+    "settings": { "yearsOnly": false, "showPatronymic": true, "showAge": true, "showSuffix": true },
+    "filter": "all", "layoutMode": "basic", "childOrder": {}
+  },
+  "extension": { "keep": "project" }
+}

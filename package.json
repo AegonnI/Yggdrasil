@@ -1,0 +1,25 @@
+{
+  "name": "project-yggdrasil",
+  "version": "0.9.5.2",
+  "private": true,
+  "type": "module",
+  "main": "dist/main.js",
+  "scripts": {
+    "postinstall": "node node_modules/electron/install.js",
+    "check": "tsc --noEmit",
+    "build": "tsc",
+    "package:win": "npm run build && node scripts/package-win.mjs",
+    "package:server": "npm run build && node scripts/package-server.mjs",
+    "test:server": "npm run build && node --test tests/server.test.mjs",
+    "start": "tsc && electron .",
+    "test": "tsc && node --test tests/*.test.mjs",
+    "smoke": "tsc && node scripts/storage-lock-smoke.mjs && node scripts/smoke.mjs && node scripts/features-smoke.mjs && node scripts/layout-smoke.mjs && node scripts/iteration4-smoke.mjs && node scripts/iteration5-smoke.mjs && node scripts/recovery-restart-smoke.mjs && node scripts/portrait-smoke.mjs && node scripts/fantasy-smoke.mjs && node scripts/iteration7-smoke.mjs && node scripts/layout-families-smoke.mjs && node scripts/compact-ui-smoke.mjs && node scripts/layout-rows-smoke.mjs && node scripts/rigid-layout-smoke.mjs && node scripts/map-and-style-smoke.mjs",
+    "smoke:recovery": "tsc && node scripts/recovery-smoke.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "electron": "^42.0.0",
+    "typescript": "^5.9.0",
+    "playwright": "^1.58.0"
+  }
+}

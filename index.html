@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'none'">
+  <title>Иггдрасиль</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-font="pt-serif">
+  <header>
+    <div class="brand"><span class="mark">Y</span><div><strong>Иггдрасиль</strong></div></div>
+    <div class="project-title"><span id="project-name">Моё семейное дерево</span><small id="save-state">Новый проект</small></div>
+    <nav aria-label="Проект"><button id="undo" title="Отменить — Ctrl+Z">↶</button><button id="redo" title="Повторить — Ctrl+Shift+Z">↷</button><button id="preferences" popovertarget="preferences-panel" aria-label="Настройки интерфейса" title="Настройки интерфейса">⚙</button><div id="preferences-panel" popover="auto">
+        <div class="preferences-close"><button type="button" id="close-preferences" popovertarget="preferences-panel" popovertargetaction="hide">Закрыть настройки</button></div>
+        <label class="check view-toggle"><input id="view-mode" type="checkbox"> Режим просмотра · эксперимент</label>
+        <fieldset class="preference-switch layout-switch">
+          <legend>Расположение панелей</legend>
+          <div class="segmented-switch">
+            <label><input type="radio" name="interface-layout" value="vertical" checked><span>По бокам</span></label>
+            <label><input type="radio" name="interface-layout" value="horizontal"><span>Сверху и снизу</span></label>
+          </div>
+        </fieldset>
+        <hr>
+        <label>Шрифт интерфейса<select id="ui-font"><option value="standard">Стандартный</option><option value="bold">Плотный · Segoe UI Semibold</option><option value="pt-serif" selected>PT Serif</option></select></label>
+        <label class="check"><input type="checkbox" id="tree-font" checked> Применять шрифт и к дереву</label>
+        <hr>
+        <fieldset class="preference-switch portrait-switch">
+          <legend>Форма всех аватарок</legend>
+          <div class="segmented-switch">
+            <label><input type="radio" name="portrait-shape" value="circle" aria-label="Круг"><span aria-hidden="true"><i class="avatar-sample circle"></i></span></label>
+            <label><input type="radio" name="portrait-shape" value="rounded" aria-label="Скруглённый квадрат" checked><span aria-hidden="true"><i class="avatar-sample"></i></span></label>
+          </div>
+        </fieldset>
+        <fieldset class="preference-switch"><legend>Подписи карточек</legend>
+        <label class="check"><input type="checkbox" id="showPatronymic" checked> Показывать отчество</label>
+        <label class="check"><input type="checkbox" id="showSuffix" checked> Показывать номер имени</label>
+        </fieldset>
+        <fieldset class="preference-switch"><legend>Связи и питомцы</legend>
+        <label class="check"><input type="checkbox" id="showMarriages" checked> Показывать брачные связи</label>
+        <label class="check"><input type="checkbox" id="show-pets" checked> Показывать питомцев</label>
+        </fieldset>
+        <label>Форма карточек · эксперимент<select id="card-shape"><option value="classic">Обычная</option><option value="patronymic">Отчество отдельной строкой</option><option value="vertical">Вертикальная</option><option value="soft">Мягкий контур</option><option value="leaf">Лист на ветке</option></select></label>
+        <label class="check"><input type="checkbox" id="age-below-dates"> Возраст под датой · эксперимент</label>
+        <fieldset class="preference-switch"><legend>Анимации дерева</legend>
+          <label class="check"><input type="checkbox" id="tree-animations"> Появление ветвей</label>
+          <label class="check"><input type="checkbox" id="tree-float"> Плавание карточек</label>
+          <label class="check"><input type="checkbox" id="tree-attraction"> Притяжение к курсору</label>
+          <label class="check"><input type="checkbox" id="tree-lightning"> Редкая молния по ветвям · эксперимент</label>
+        </fieldset>
+        <hr>
+        <label class="check quick-toggle" title="F2 или двойной щелчок по пустой карточке открывает быстрый ввод имени и дат"><input type="checkbox" id="quick-mode" checked> Упрощённый ввод</label>
+        <label>Нумерация одноимённых людей<select id="suffix-scope"><option value="house">Внутри каждого дома</option><option value="project">По всему дереву</option><option value="visible">По отображаемому дереву</option></select></label>
+        <label class="check"><input type="checkbox" id="suffixAfterFamily"> Ставить номер после фамилии</label>
+        <hr>
+        <label class="check"><input type="checkbox" id="show-added"> Показывать добавленных при текущих фильтрах</label>
+        <hr>
+        <fieldset class="preference-switch"><legend>Эксперименты</legend>
+          <label class="check"><input type="checkbox" id="selection-sparks" checked> Искры при выборе карточки</label>
+          <label class="check"><input type="checkbox" id="jump-relatives"> Показывать родственников в левом меню</label>
+        </fieldset>
+        <fieldset class="preference-switch"><legend>Диагностика</legend>
+          <label class="check"><input type="checkbox" id="usage-collection" checked> Собирать статистику использования</label>
+          <small id="usage-description">Счётчики действий, FPS и задержки записываются в папку диагностики приложения.</small>
+          <small id="usage-status" role="status"></small>
+        </fieldset>
+        <hr>
+        <label id="quick-calendar-label">Календарь дат<select id="quick-calendar"></select></label>
+        <label>Формат ввода даты<select id="date-input-order"><option value="ymd">ГГГГ-ММ-ДД</option><option value="dmy">ДД-ММ-ГГГГ</option></select></label>
+        <label class="check"><input type="checkbox" id="experimental-dates"> Экспериментальные даты</label>
+        <label id="estimate-spread-label" hidden>Разброс ± лет<input type="number" id="estimate-spread" value="10" min="1" max="50" step="1"></label>
+      </div><button id="open">Открыть</button><button id="save-as">Сохранить как</button><button id="save" class="primary">Сохранить <kbd>Ctrl S</kbd></button></nav>
+  </header>
+  <main>
+    <aside class="tools">
+      <div class="eyebrow">ПОСТРОЕНИЕ ДЕРЕВА</div>
+      <button id="root" class="wide primary">＋ Человек <kbd>N</kbd></button>
+      <button id="child" class="wide" data-selection>＋ Ребёнок <kbd>Tab</kbd></button>
+      <button id="create-primary-parent" class="wide" data-selection>＋ Основной родитель</button>
+
+      <div class="divider"></div>
+      <label class="layout-control">Режим расстановки<select id="layout-mode"><option value="basic">Базовый — связи домов</option><option value="ego">Эгоцентричный — близкие</option></select></label>
+      <button id="ego-focus" class="wide" data-selection>Центр — выбранный человек</button>
+      <small id="layout-hint">Дети расположены по старшинству слева направо.</small>
+      
+      <button id="manage-houses" class="wide">Редактировать дома</button><button id="gallery" class="wide">Галерея</button><button id="show-stats" class="wide">Статистика дерева</button><button id="birth-map" class="wide">Карта</button>
+      <span class="keyboard-help-control"><button type="button" id="keyboard-help-button" class="info-button" aria-label="Справка по управлению деревом" aria-describedby="keyboard-help">i</button><div id="keyboard-help" class="help" popover="auto" role="tooltip"><strong>В глубину без лишних шагов</strong><p><kbd>Tab</kbd> несколько раз — создать детей, оставаясь на родителе. Shift+Tab — создать и перейти к ребёнку.</p><p><kbd>↓</kbd> к ребёнку · <kbd>↑</kbd> к родителю<br><kbd>←</kbd> <kbd>→</kbd> между детьми</p><p><kbd>F2</kbd> имя · <kbd>⇧ Enter</kbd> даты<br>Пустая карточка остаётся пустой.</p></div></span>
+      <section id="relatives-panel" aria-label="Родственники выбранного человека" hidden>
+        <div id="relative-links"></div>
+      </section>
+    </aside>
+    <section class="workspace" aria-label="Семейное дерево">
+      <div class="canvas-toolbar"><button id="tree-search" class="primary" aria-label="Найти человека" title="Найти человека"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg></button><span class="live-dot"></span><span id="tree-counts"><span id="count">0 чел. · 0 на холсте</span><span id="pet-count">Питомцы: 0 · 0 на холсте</span></span><label class="filter-label">Показать <select id="filter" aria-label="Каких родственников показать"><option value="all">Всё дерево</option><option value="ancestors">Предков выбранного</option><option value="descendants">Потомков выбранного</option><option value="blood">Кровных родственников</option><option value="family">Ближайшую семью</option><option value="pets">Люди с питомцами</option><option id="refocus-filter" value="refocus" hidden disabled>Применить к выбранному</option></select></label></div>
+      <label class="house-filter-label">Дом <select id="house-filter"><option value="">Все дома</option></select><button id="house-lists" type="button">Списки домов</button></label>
+      <button id="card-biography" hidden>Биография</button>
+      <canvas id="canvas" tabindex="0" aria-label="Canvas дерева. N — человек, Tab — ребёнок, стрелки — навигация, F2 — редактирование."></canvas>
+      <section id="quick-editor" class="quick-editor" aria-label="Быстрый ввод" hidden>
+        <div class="eyebrow">БЫСТРЫЙ ВВОД</div>
+        <label>Имя Фамилия Отчество<input id="quick-name" type="text" autocomplete="off"></label>
+        <label>Рождение — смерть<input id="quick-dates" type="text" placeholder="12.04.1961 — 2020" autocomplete="off"></label>
+        <label id="quick-era-label" hidden>Эра для новых дат<select id="quick-era"></select></label>
+        <small>Можно только год, ~ приблизительно. Shift+Enter: имя → даты → пол в панели. Составные имена — в отдельных полях.</small>
+        <div class="quick-actions"><button id="quick-cancel">Отмена</button><button id="quick-apply" class="primary">Применить</button></div>
+      </section>
+      <div id="empty" class="empty"><div class="seed">Y</div><h2>У каждой истории есть начало</h2><p>Добавьте первого человека.<br>Имя можно заполнить позже.</p><button id="first-root" class="primary">Создать человека</button></div>
+      <div class="canvas-bottom"><span>Колесо — масштаб · Ctrl + колесо — по горизонтали</span><div><button id="zoom-out" aria-label="Уменьшить">−</button><span id="zoom-label">100%</span><button id="zoom-in" aria-label="Увеличить">＋</button><button id="fit">Вписать <kbd>Home</kbd></button></div></div>
+    </section>
+    <aside class="inspector">
+      <div class="eyebrow">КАРТОЧКА ЧЕЛОВЕКА</div>
+      <div id="no-selection"><h2>Место для истории</h2><p>Выберите карточку, чтобы добавить имя, даты и воспоминания.</p><p>Для быстрого перехода к редактированию нажмите <kbd>F2</kbd>.</p></div>
+      <form id="person-form" hidden autocomplete="off">
+        <h2 id="person-heading">Сведения о человеке</h2><p id="person-date-estimate" class="date-estimate" hidden></p>
+        <div class="person-basics"><label data-person-field="given">Имя<input id="given" name="given" type="text"></label>
+        <label data-person-field="family">Фамилия<input id="family" name="family" type="text"></label>
+        <label data-person-field="sex">Пол<select id="sex"><option value="unknown">Не указан</option><option value="male">Мужской</option><option value="female">Женский</option><option value="other">Другой</option></select></label>
+        <label data-person-field="life">Состояние жизни<select id="life"><option value="unknown">Неизвестно</option><option value="alive">Живёт</option><option value="dead">Умерший</option></select></label>
+        <div class="date-fields"><label data-person-field="birth">Рождение<input id="birth" type="text" placeholder="ГГГГ-ММ-ДД" aria-describedby="date-help"><select id="birth-era" aria-label="Эра рождения" hidden></select></label><label data-person-field="death">Смерть<input id="death" type="text" placeholder="ГГГГ-ММ-ДД" aria-describedby="date-help"><select id="death-era" aria-label="Эра смерти" hidden></select></label></div>
+        <span class="date-help-wrap"><button type="button" id="date-help-button" class="info-button" aria-label="Справка о датах" aria-describedby="date-help">i</button><small id="date-help" role="tooltip">1955 · 1955-05-12 · 12.05 (без года). ~ приблизительно; 1955..1956 диапазон; 1955 | 1956 варианты.</small></span></div>
+        <details id="additional-details"><summary>Дополнительные сведения</summary>
+          <label data-person-field="patronymic">Отчество<input id="patronymic" type="text"></label>
+          <div data-person-field="additionalNames"><div id="additional-names"></div><button type="button" id="add-name">＋ Дополнительное имя</button></div>
+          <div data-person-field="suffix"><label>Номер имени<select id="suffix-mode"><option value="auto">Автоматически по имени</option><option value="manual">Указать вручную</option></select></label>
+          <small id="auto-suffix"></small>
+          <label id="manual-suffix-label">Suffix (например, III)<input id="suffix" type="text"></label></div>
+          <label data-person-field="display">Отображаемое имя<input id="display" type="text"></label>
+          <div data-person-field="house"><label>Дом<select id="house"><option value="">Без дома</option></select></label>
+          <div class="house-create"><input id="house-name" aria-label="Название нового дома" placeholder="Название дома"><input id="house-color" aria-label="Цвет нового дома" type="text" value="#dfbf59" maxlength="7"><button type="button" id="add-house">＋</button></div></div>
+        </details>
+        <details id="parents-details"><summary>Родители</summary>
+          <div class="relationship-actions">
+            <div data-person-field="primary"><span>Основной родитель</span><button type="button" id="change-primary" aria-label="Выбрать основного родителя"></button></div>
+            <div data-person-field="secondary"><span>Второй родитель</span><button type="button" id="change-secondary" aria-label="Выбрать второго родителя"></button></div>
+            <button data-person-field="marriages" type="button" id="edit-marriages">Браки</button>
+            <button data-person-field="descent" type="button" id="edit-descent">Потомки и предки</button>
+          </div>
+        </details>
+        <details id="species-details"><summary>Вид и раса</summary>
+          <label class="check"><input id="is-pet" type="checkbox"> Питомец</label>
+          <label>Вид<select id="person-species"></select></label>
+          <div class="taxonomy-create"><input id="new-species" aria-label="Название нового вида" placeholder="Название нового вида" maxlength="100"><button id="add-species" type="button">Добавить вид</button></div>
+          <label><span id="race-label">Раса</span><select id="person-race"></select></label>
+          <div class="taxonomy-create" id="create-race"><input id="new-race" aria-label="Название расы или породы" placeholder="Название расы" maxlength="100"><button id="add-race" type="button">Добавить расу</button></div>
+          <div id="pet-owner-fields" hidden><button type="button" id="edit-pet-owners" class="wide">Хозяева питомца</button><small id="pet-owner-summary"></small></div>
+          <button type="button" id="create-pet" class="wide">Добавить питомца</button>
+        </details>
+        <div class="person-actions">
+          <button data-person-field="media" type="button" id="person-gallery">Фотографии и работы</button>
+          <textarea id="biography" hidden></textarea>
+          <button data-person-field="biography" type="button" id="edit-biography" class="primary">Биография</button>
+          <button type="button" id="delete-person">Удалить человека…</button>
+        <small>Сведения применяются при выходе из поля.</small></div>
+      </form>
+      <details class="view-settings"><summary>Вид карточек <button type="button" class="field-settings" data-selection title="Поля карточки" aria-label="Все параметры и видимость полей">⚙</button></summary>
+        <button type="button" id="calendar-settings" class="wide">Календари и эры</button><small id="calendar-summary"></small>
+        <label class="check"><input type="checkbox" id="yearsOnly"> Только годы</label>
+      </details>
+    </aside>
+  </main>
+  <section id="stats-panel" class="stats-panel" aria-label="Статистика видимого дерева" hidden>
+    <div class="stats-title"><div><div class="eyebrow">ВИДИМАЯ ЧАСТЬ ДЕРЕВА</div><h2>Люди и поколения</h2></div><button id="close-stats" aria-label="Закрыть статистику">×</button></div>
+    <p id="stats-scope"></p>
+    <div class="stats-taxonomy"><label>Вид<select id="stats-species"></select></label><label>Раса или порода<select id="stats-race"></select></label></div>
+    <details id="stats-age-details" class="stats-section" open><summary>Возраст</summary>
+    <label>Возрастная выборка<select id="stats-age-group"><option value="dead">Возраст смерти</option><option value="alive">Текущий возраст живых</option><option value="all">Все известные возраста (смешанная)</option></select></label>
+    <label class="check"><input id="stats-estimates" type="checkbox"> Включать оценки по неполным / приблизительным датам</label>
+    <div id="stats-values" class="stats-values"></div><small id="stats-coverage"></small>
+    <button id="open-histogram" class="wide">Гистограмма возраста ↗</button>
+    <button id="parent-density" class="wide">Возраст родителей при рождении детей ↗</button>
+    <button id="event-density" class="wide">Распределение рождений и смертей ↗</button></details><details class="stats-section" open><summary>Пол</summary><div id="stats-sex" class="bars"></div>
+    <div class="sex-list"><select aria-label="Пол для списка" id="sex-choice"></select><button id="sex-list">Открыть список</button></div></details>
+    <button id="open-pie" class="wide">Доли домов во всём дереве ↗</button>
+    <details class="stats-section" open><summary>Поколения</summary><small>По году рождения · шкала Маккриндла с 1946 года.</small><div id="stats-generations" class="bars"></div><small id="generations-note"></small></details>
+    <details id="stats-names-details" class="stats-section" open><summary>Имена</summary><button id="open-names">Открыть гистограмму имён ↗</button><button id="open-frequency">Частота повторений имён ↗</button><div id="stats-names" class="bars"></div></details>
+    <button id="open-biographies" class="wide">Биографии (<span id="biography-count">0</span>) ↗</button>
+    <details class="stats-section" open><summary>Полнота данных</summary><p id="stats-completeness"></p><div id="stats-issues" class="issue-buttons"></div>
+    </details><details class="stats-section" open><summary>Календарь жизни</summary><label>События<select id="calendar-mode"><option value="birth">Рождения</option><option value="death">Смерти</option><option value="both">Рождения и смерти</option></select></label>
+    <label>Распределение<select id="calendar-bins"><option value="month">По месяцам</option><option value="day">По числам месяца</option><option value="date">По дням и месяцам</option></select></label><div id="calendar-bars" class="bars"></div><small id="calendar-coverage"></small>
+    <button id="open-calendar" class="wide">График: день / месяц × год ↗</button></details>
+  </section>
+  <template id="secondary-picker"><label>Поиск второго родителя<input id="parent-search" type="search" placeholder="Имя, фамилия, дата или дом"></label>
+          <div class="parent-filters"><label>Дом<select id="parent-house"><option value="">Все дома</option></select></label><label>Пол<select id="parent-sex"><option value="">Любой</option><option value="male">Мужской</option><option value="female">Женский</option><option value="unknown">Не указан</option><option value="other">Другой</option></select></label></div>
+          <div class="parent-filters"><input type="number" id="parent-from" aria-label="Год рождения от" placeholder="Год рождения от"><input type="number" id="parent-to" aria-label="Год рождения до" placeholder="Год рождения до"><label class="check"><input type="checkbox" id="parent-unknown">Год неизвестен</label></div>
+          <label>Второй родитель<select id="mother"><option value="">Не назначен</option></select></label><small id="parent-results"></small>
+          <button type="button" id="new-mother">Создать второго родителя</button>
+          <section class="parent-recent" aria-labelledby="parent-recent-title">
+            <h3 id="parent-recent-title">Недавно искали</h3>
+            <div id="parent-recent-cards"></div>
+            <small id="parent-recent-empty">Нет недавно выбранных людей, которых можно назначить.</small>
+          </section>
+</template>
+  <dialog id="editor-dialog"><div class="dialog-title"><h2 id="dialog-heading"></h2><button id="dialog-close" aria-label="Закрыть окно">×</button></div><div id="dialog-body"></div></dialog>
+  <div hidden>
+    <div id="house-shares"></div>
+    <div id="stats-histogram" class="bars"></div>
+    <div id="name-columns"></div><output id="name-readout"></output>
+  </div>
+  <footer><span id="message" role="status" aria-live="polite">Готово к новой истории</span><span>Локальный проект · 0.9.5.2</span></footer>
+  <script type="module" src="dist/renderer.js"></script>
+<dialog id="tree-loading" aria-label="Загрузка дерева"><progress></progress> Загрузка дерева…</dialog>
+</body>
+</html>

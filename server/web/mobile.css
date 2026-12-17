@@ -1,0 +1,225 @@
+body.family-mobile {
+  height: 100dvh;
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+}
+
+.family-mobile > header {
+  height: auto;
+  min-height: calc(54px + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) 12px 0;
+  gap: 10px;
+}
+
+.family-mobile > header .brand,
+.family-mobile > header > nav,
+.family-mobile > main > .tools,
+.family-mobile > main > .inspector,
+.family-mobile .workspace > .house-filter-label,
+.family-mobile .live-dot,
+.family-mobile .canvas-bottom > span,
+.family-mobile .canvas-bottom kbd,
+.family-mobile > footer > span + span {
+  display: none;
+}
+
+.family-mobile .project-title { min-width: 0; }
+.family-mobile .project-title > span,
+.family-mobile .project-title > small,
+.family-mobile #message {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.family-mobile .project-title > small { margin-top: 2px; }
+body.family-mobile > main { display: flex; }
+.family-mobile .workspace {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  min-width: 0;
+}
+.family-mobile #canvas {
+  grid-row: 2;
+  min-height: 0;
+}
+
+.family-mobile .canvas-toolbar,
+.family-mobile .canvas-bottom {
+  position: static;
+  pointer-events: auto;
+  padding: 5px 8px;
+  gap: 8px;
+  background: #232323;
+}
+.family-mobile .canvas-toolbar { grid-row: 1; border-bottom: 1px solid #38383e; }
+.family-mobile .canvas-bottom { grid-row: 3; border-top: 1px solid #38383e; }
+.family-mobile #tree-search { flex: 0 0 44px; }
+.family-mobile #tree-counts { flex: 0 0 auto; font-size: .82rem; }
+.family-mobile .filter-label { flex: 1; min-width: 0; max-width: 245px; margin-block: 0; font-size: 0; }
+.family-mobile .filter-label select { width: 100%; margin: 0; font-size: 16px; text-overflow: ellipsis; }
+.family-mobile .canvas-bottom > div {
+  flex: 1;
+  justify-content: center;
+  gap: 3px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.family-mobile .canvas-bottom button { border: 1px solid #424249; min-width: 44px; padding: 6px 8px; font-size: .9rem; }
+.family-mobile #zoom-out,
+.family-mobile #zoom-in { font-size: 1.25rem; }
+.family-mobile #zoom-label { min-width: 36px; font-size: .85rem; }
+
+.family-mobile :is(button, select, input:not([type=checkbox], [type=radio], [type=color])) { min-height: 44px; }
+.family-mobile :is(select, textarea, input:not([type=checkbox], [type=radio], [type=color])) { font-size: 16px; }
+.family-mobile .empty { width: min(300px, 95%); }
+.family-mobile .quick-editor { top: 4px; max-height: calc(100% - 8px); padding: 14px; overflow: auto; }
+.family-mobile > footer { height: auto; min-height: 21px; padding: 3px 8px calc(3px + env(safe-area-inset-bottom)); }
+
+#family-mobile-sheet[open] {
+  display: flex;
+  flex-direction: column;
+  inset: auto env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  width: auto;
+  max-width: 100%;
+  max-height: 86dvh;
+  margin: 0;
+  padding: 0 0 env(safe-area-inset-bottom);
+  overflow: hidden;
+  border: 1px solid #60573c;
+  border-radius: 16px 16px 0 0;
+}
+.family-mobile-title {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-bottom: 1px solid #424249;
+}
+.family-mobile-title h2 { margin: 0; }
+.family-mobile-content { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.family-mobile #family-mobile-sheet :is(.tools, .inspector) {
+  display: block;
+  width: 100%;
+  max-height: none;
+  padding: 12px 14px;
+  overflow: visible;
+  border: 0;
+}
+.family-mobile #family-mobile-sheet .inspector > .eyebrow { display: none; }
+.family-mobile #family-mobile-sheet .tools .wide { width: 100%; margin: 6px 0; }
+.family-mobile #family-mobile-sheet nav { flex-wrap: wrap; padding: 12px 14px; align-items: center; }
+.family-mobile #family-mobile-sheet nav .primary { flex: 1 1 170px; }
+.family-mobile #family-mobile-sheet .house-filter-label {
+  position: static;
+  margin: 0;
+  padding: 0 14px 12px;
+  overflow-wrap: anywhere;
+}
+.family-mobile #family-mobile-sheet .house-filter-label select { width: auto; flex: 1; }
+.family-mobile #family-mobile-sheet .house-filter-label button { flex: 0 0 auto; }
+.family-mobile #family-mobile-sheet #person-form { display: block; }
+.family-mobile #family-mobile-sheet #person-form > details { max-height: none; overflow: visible; margin: 12px 0; }
+.family-mobile #family-mobile-sheet .person-basics { display: block; }
+.family-mobile #family-mobile-sheet .view-settings[open] { display: block; }
+.family-mobile #family-mobile-sheet .layout-switch { display: none; }
+.family-mobile #preferences-panel {
+  position: fixed;
+  inset: auto 8px calc(8px + env(safe-area-inset-bottom));
+  max-height: 78dvh;
+  margin: 0;
+}
+
+.family-mobile #editor-dialog {
+  width: min(560px, calc(100% - 16px));
+  max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  padding: 14px;
+  overscroll-behavior: contain;
+}
+.family-mobile #dialog-body { min-width: 0; overflow-wrap: anywhere; }
+.family-mobile #dialog-body .media-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr)); }
+.family-mobile .stats-panel {
+  inset: max(8px, env(safe-area-inset-top)) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  width: auto;
+  padding: 14px;
+  overscroll-behavior: contain;
+}
+
+@media (max-height: 520px) {
+  .family-mobile > header { min-height: calc(48px + env(safe-area-inset-top)); }
+}
+
+/* Phone navigation stays accessible without covering the selected branch. */
+.family-mobile #mobile-mode { color:#efcf75; border-color:#766640; padding-inline:12px }
+.family-mobile .view-toggle { display:none }
+.family-mobile #preferences-panel { width:auto; max-width:100%; padding:16px; overscroll-behavior:contain }
+.family-mobile #preferences-panel label.check { min-height:40px; margin:0; font-size:14px; gap:10px }
+.family-mobile #preferences-panel input[type=checkbox] { width:19px; height:19px; flex:none }
+body.family-mobile.viewing > main { display:flex; flex-direction:column }
+body.family-mobile.viewing > main > .tools {
+  display:grid; order:2; grid-template-columns:1fr 1.35fr 1fr; gap:6px; width:100%;
+  padding:0 8px 7px; border:0; background:#232323; max-height:none;
+}
+body.family-mobile.viewing > main > .tools .wide { margin:0; padding:6px 3px; justify-content:center; font-size:13px; text-align:center; width:100% }
+.family-mobile.viewing .workspace { min-height:0 }
+.family-mobile.viewing #save-state { display:none }
+.family-mobile #card-biography { grid-area:1/1; font-weight:600; padding:8px 15px }
+.family-mobile #mobile-person { margin-left:auto; background:#dfbf59; color:#25221b; font-weight:600 }
+.family-mobile .canvas-bottom > div { gap:5px }
+.family-mobile .filter-label { gap:0 }
+.family-mobile #tree-counts { max-width:40%; line-height:1.3; font-size:11px; font-variant-numeric:tabular-nums }
+.family-mobile #tree-search { padding:8px; width:44px; height:44px }
+.family-mobile .stats-title { position:sticky; top:-14px; padding:12px 0; background:#242424; z-index:3 }
+.family-mobile .stats-section > summary,.family-mobile .inspector summary { font-size:15px; min-height:44px; padding-block:12px }
+.family-mobile .view-settings .field-settings { top:0; width:44px }
+.family-mobile .family-mobile-title { background:#272727 }
+.family-mobile .family-mobile-content { padding-bottom:12px }
+.family-mobile #family-mobile-sheet .house-filter-label { flex-wrap:wrap; gap:8px }
+.family-mobile #family-mobile-sheet .house-filter-label select { min-width:90px }
+.family-mobile #family-mobile-sheet .tools button { font-size:14px }
+.family-mobile .inspector :is(input,select) { min-width:0 }
+.family-mobile .density-controls { gap:8px }
+.family-mobile .density-controls label { flex:1 1 125px; min-width:0; margin:0 }
+.family-mobile .map-toolbar input { width:100% }
+.family-mobile .stats-taxonomy { grid-template-columns:repeat(2,minmax(0,1fr)) }
+.family-mobile .stats-taxonomy select { min-width:0 }
+.family-mobile #dialog-body .map-pin { min-height:0 }
+.family-mobile #dialog-body .map-cluster { min-height:44px }
+.family-mobile .media-footer button { min-width:44px }
+@media (max-height:520px) {
+  .family-mobile > footer { display:none }
+  body.family-mobile.viewing > main > .tools { display:none }
+}
+
+#mobile-selection { display:none }
+.family-mobile.viewing .project-title #mobile-selection { display:block; font-size:12px; color:#d5c59d }
+.family-mobile.viewing > footer:not(:has(.error)) { display:none }
+body.family-mobile.viewing > main > .tools { padding-bottom:calc(7px + env(safe-area-inset-bottom)) }
+.family-mobile #tree-counts { max-width:32%; font-size:12px; overflow:hidden }
+.family-mobile #tree-counts span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.family-mobile .canvas-toolbar { gap:7px }
+.family-mobile .canvas-toolbar .filter-label { max-width:none }
+.family-mobile .canvas-toolbar .filter-label select { min-width:0 }
+.family-mobile #date-help-button { min-width:44px }
+.family-mobile .stats-panel button, .family-mobile .stats-panel .check { font-size:13px }
+.family-mobile #dialog-close, .family-mobile #close-stats { min-width:44px }
+.family-mobile #family-mobile-sheet .inspector .date-fields label { min-width:0 }
+.family-mobile .family-mobile-title h2 { font-size:17px }
+.family-mobile #family-mobile-sheet .inspector input[type=checkbox] { width:20px; height:20px; margin:0 }
+.family-mobile #family-mobile-sheet .inspector label.check { min-height:44px; margin:4px 0 }
+.family-mobile #family-mobile-sheet .person-actions button { min-height:46px }
+.family-mobile .family-mobile-content .tools .keyboard-help-control { display:none }
+.family-mobile button { -webkit-tap-highlight-color:transparent }
+@media(max-width:359px) {
+  .family-mobile .canvas-bottom button { min-width:42px; padding-inline:6px }
+  .family-mobile #tree-counts { font-size:11px }
+}
+
+.family-mobile #family-mobile-sheet #relatives-panel { max-height:none; border:0; padding:10px 14px }
+.family-mobile #family-mobile-sheet #relative-links button { min-height:44px }
+
+.family-mobile .preferences-close { display:flex; justify-content:flex-end; position:sticky; top:-16px; z-index:2; padding:6px 0; background:#282828 }
+
+.family-mobile > main > .tools #relatives-panel { display:none !important }
