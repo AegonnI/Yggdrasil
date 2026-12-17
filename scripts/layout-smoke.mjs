@@ -46,6 +46,12 @@ try {
   assert.equal(tree.view.nodes[father].y, tree.view.nodes[mom].y);
   assert.equal(tree.view.nodes[young].x, (tree.view.nodes[father].x + tree.view.nodes[mom].x) / 2);
   await capture('ancestors-layout.png');
+  await select(father);
+  assert.equal(await page.locator('#filter').inputValue(), 'previous');
+  assert.equal((await save()).view.focusId, young);
+  await page.locator('#filter').selectOption('ancestors'); tree = await save();
+  assert.equal(tree.view.focusId, father); assert.equal(visiblePeople(tree).size, 3);
+  await page.locator('#filter').selectOption('all'); await select(young);
   await page.locator('#filter').selectOption('descendants'); tree = await save();
   assert.equal(visiblePeople(tree).size, 1); assert.equal(tree.view.nodes[young].x, 0); assert.equal(tree.view.nodes[young].y, 0);
   await page.locator('#filter').selectOption('family'); tree = await save(); assert.equal(visiblePeople(tree).size, 9);

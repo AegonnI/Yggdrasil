@@ -87,11 +87,15 @@ function treeResult() {
   const focusPerson=compactOnLoad && project.view===publishedView ? workspace.person ?? project.people[0]?.id : undefined;
   return { project,name:displayTitle(project.title),migrated:false,focusPerson };
 }
-const proposalBadge=document.createElement('span');
+const proposalBadge=document.createElement('small');
 proposalBadge.id='family-proposal-status';
+proposalBadge.setAttribute('role','status');
+function showProposalStatus(text) {
+  proposalBadge.textContent=text;
+  proposalBadge.hidden=!text;
+}
 function badge(proposal) {
-  proposalBadge.textContent={ pending:'Правки ждут подтверждения',accepted:'Правки приняты',rejected:'Правки отклонены' }[proposal] ?? '';
-  proposalBadge.hidden=!proposalBadge.textContent;
+  showProposalStatus({ pending:'Правки ждут подтверждения',accepted:'Правки приняты',rejected:'Правки отклонены' }[proposal] ?? '');
 }
 
 try {
@@ -103,17 +107,19 @@ try {
     setInterval(async()=>{ const state=await request('/api/session').catch(()=>null); if (state?.publication) location.reload(); },5000);
   } else {
     const save=element('save'); save.textContent='Предложить изменения';
+    save.classList.add('proposal-idle');
     element('save-as').hidden=true; element('open').hidden=true;
-    save.after(proposalBadge,restorePortraitButton); badge(workspace.status);
+    element('save-state').after(proposalBadge); badge(workspace.status);
+    save.after(restorePortraitButton);
     const exit=document.createElement('button'); exit.textContent='Выйти';
     exit.onclick=async()=>{ if (dirty && !confirm('Выйти без отправки правок?')) return; await request('/api/logout',{method:'POST'}); location.replace('/'); };
-    proposalBadge.after(exit);
+    restorePortraitButton.after(exit);
     const none=()=>{};
     window.desktop={
       recentPeopleScope:user.profile,
       mobileTree:installMobileTree(),
       initial:async()=>treeResult(), recent:async()=>[], open:async()=>null,
-      dirty(value) { dirty=value; }, onSaveBeforeClose:none, closeSaved:none,
+      dirty(value) { dirty=value; save.classList.toggle('proposal-idle', !dirty); }, onSaveBeforeClose:none, closeSaved:none,
       onRecoveryError:none, clearRecovery:async()=>{},
       checkpoint:async snapshot=>{ remember(snapshot.project); return true; }, checkpointView:async()=>true,
       viewChanged:remember, searchPlaces:async()=>[],
@@ -162,10 +168,10 @@ try {
       if (current.publication!==workspace.publication || current.pendingVersion!==workspace.pendingVersion) {
         if (!dirty && !uploading && !document.querySelector('#editor-dialog').open) { flush(); location.reload(); }
         else if (workspace.pendingVersion && !current.pendingVersion) {
-          badge(current.proposal);
-          if (current.proposal==='accepted' && dirty) proposalBadge.textContent='Предыдущие правки приняты';
+          if (current.proposal==='accepted' && dirty) showProposalStatus('Предыдущие правки приняты');
+          else badge(current.proposal);
         }
-        else proposalBadge.textContent='Дерево обновилось на сервере';
+        else showProposalStatus('Дерево обновилось на сервере');
       }
     },5000);
   }

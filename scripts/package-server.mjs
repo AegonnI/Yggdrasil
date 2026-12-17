@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 if (process.platform!=='win32' || process.arch!=='x64') throw new Error('Сборка рассчитана на Windows x64.');
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
-const application=JSON.parse(await readFile(join(root,'package.json'),'utf8')).version, version='0.0.4.2';
+const application=JSON.parse(await readFile(join(root,'package.json'),'utf8')).version, version='0.0.4.3';
 const output=join(root,'release',`Yggdrasil-${application}-server${version}-win-x64-${Date.now()}`);
 const server=join(output,'Server'), admin=join(output,'Admin');
 const ffmpeg=process.env.YGG_FFMPEG ?? execFileSync('where.exe',['ffmpeg.exe'],{encoding:'utf8'}).trim().split(/\r?\n/)[0];

@@ -9,7 +9,7 @@
 </head>
 <body data-font="pt-serif">
   <header>
-    <div class="brand"><span class="mark">Y</span><div><strong>Иггдрасиль</strong></div></div>
+    <div class="brand"><span class="mark">Y<canvas id="holiday-logo" width="96" height="68" aria-hidden="true" hidden></canvas></span><div><strong>Иггдрасиль</strong></div></div>
     <div class="project-title"><span id="project-name">Моё семейное дерево</span><small id="save-state">Новый проект</small></div>
     <nav aria-label="Проект"><button id="undo" title="Отменить — Ctrl+Z">↶</button><button id="redo" title="Повторить — Ctrl+Shift+Z">↷</button><button id="preferences" popovertarget="preferences-panel" aria-label="Настройки интерфейса" title="Настройки интерфейса">⚙</button><div id="preferences-panel" popover="auto">
         <div class="preferences-close"><button type="button" id="close-preferences" popovertarget="preferences-panel" popovertargetaction="hide">Закрыть настройки</button></div>
@@ -47,6 +47,10 @@
           <label class="check"><input type="checkbox" id="tree-float"> Плавание карточек</label>
           <label class="check"><input type="checkbox" id="tree-attraction"> Притяжение к курсору</label>
           <label class="check"><input type="checkbox" id="tree-lightning"> Редкая молния по ветвям · эксперимент</label>
+        </fieldset>
+        <fieldset class="preference-switch"><legend>Новогоднее оформление</legend>
+          <label class="check"><input type="checkbox" id="holiday-hats" checked> Новогодние шапочки</label>
+          <label class="check"><input type="checkbox" id="holiday-snow" checked> Снег</label>
         </fieldset>
         <hr>
         <label class="check quick-toggle" title="F2 или двойной щелчок по пустой карточке открывает быстрый ввод имени и дат"><input type="checkbox" id="quick-mode" checked> Упрощённый ввод</label>
@@ -90,10 +94,11 @@
       </section>
     </aside>
     <section class="workspace" aria-label="Семейное дерево">
-      <div class="canvas-toolbar"><button id="tree-search" class="primary" aria-label="Найти человека" title="Найти человека"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg></button><span class="live-dot"></span><span id="tree-counts"><span id="count">0 чел. · 0 на холсте</span><span id="pet-count">Питомцы: 0 · 0 на холсте</span></span><label class="filter-label">Показать <select id="filter" aria-label="Каких родственников показать"><option value="all">Всё дерево</option><option value="ancestors">Предков выбранного</option><option value="descendants">Потомков выбранного</option><option value="blood">Кровных родственников</option><option value="family">Ближайшую семью</option><option value="pets">Люди с питомцами</option><option id="refocus-filter" value="refocus" hidden disabled>Применить к выбранному</option></select></label></div>
+      <div class="canvas-toolbar"><button id="tree-search" class="primary" aria-label="Найти человека" title="Найти человека"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg></button><span class="live-dot"></span><span id="tree-counts"><span id="count">0 чел. · 0 на холсте</span><span id="pet-count">Питомцы: 0 · 0 на холсте</span></span><label class="filter-label">Показать <select id="filter" aria-label="Каких родственников показать"><option id="previous-filter" value="previous" hidden disabled></option><option value="all">Всё дерево</option><option value="ancestors">Предков выбранного</option><option value="descendants">Потомков выбранного</option><option value="blood">Кровных родственников</option><option value="family">Ближайшую семью</option><option value="pets">Люди с питомцами</option><option id="refocus-filter" value="refocus" hidden disabled>Применить к выбранному</option></select></label></div>
       <label class="house-filter-label">Дом <select id="house-filter"><option value="">Все дома</option></select><button id="house-lists" type="button">Списки домов</button></label>
       <button id="card-biography" hidden>Биография</button>
       <canvas id="canvas" tabindex="0" aria-label="Canvas дерева. N — человек, Tab — ребёнок, стрелки — навигация, F2 — редактирование."></canvas>
+      <div id="holiday-snowfall" aria-hidden="true" hidden></div>
       <section id="quick-editor" class="quick-editor" aria-label="Быстрый ввод" hidden>
         <div class="eyebrow">БЫСТРЫЙ ВВОД</div>
         <label>Имя Фамилия Отчество<input id="quick-name" type="text" autocomplete="off"></label>
@@ -194,7 +199,7 @@
     <div id="stats-histogram" class="bars"></div>
     <div id="name-columns"></div><output id="name-readout"></output>
   </div>
-  <footer><span id="message" role="status" aria-live="polite">Готово к новой истории</span><span>Локальный проект · 0.9.5.2</span></footer>
+  <footer><span id="message" role="status" aria-live="polite">Готово к новой истории</span><span>Локальный проект · 0.9.6</span></footer>
   <script type="module" src="dist/renderer.js"></script>
 <dialog id="tree-loading" aria-label="Загрузка дерева"><progress></progress> Загрузка дерева…</dialog>
 </body>

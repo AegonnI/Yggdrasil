@@ -14,6 +14,7 @@ import { PERSON_FIELDS, addDescentLink, reverseDescentLink, lineageAncestors, cr
 import { applyLayout, autoLayout, layoutNewPrimaryParent, type LayoutProject } from './layout.js';
 import { cardLines, cardStyle, formatEstimatedDate, age, dateInput, displayName, parseDate } from './presentation.js';
 import { TreeCanvas } from './canvas.js';
+import { installHoliday } from './holiday.js';
 import { installUsageStatistics } from './usage-statistics.js';
 import { keyIntent, type Intent } from './interaction.js';
 import { automaticSuffixes } from './naming.js';
@@ -270,13 +271,22 @@ function refreshSelectionControls(): void {
   const selection = document.getElementById('mobile-selection');
   const person=current();
   if (selection) selection.textContent=person ? displayName(person,project.view.settings,getSuffixes().get(person.id)) : '';
-  const refocus=$<HTMLOptionElement>('refocus-filter');
-  refocus.hidden=!person || ['all','pets'].includes(project.view.filter) || project.view.focusId===selected;
-  refocus.disabled=refocus.hidden;
+  refreshFilterSelection(!!person);
   const parentButton = $<HTMLButtonElement>('create-primary-parent');
   const hasPrimary = project.relationships.some(r => r.childId === selected && r.role !== 'secondary');
   parentButton.disabled = !selected || hasPrimary;
   parentButton.title = hasPrimary ? 'Основной родитель уже есть. Выберите его (↑), чтобы добавить предка выше.' : 'Создать пустого родителя над выбранным человеком. Дом копируется как редактируемое значение.';
+}
+function refreshFilterSelection(hasPerson = !!current()): void {
+  const control = $<HTMLSelectElement>('filter'), { filter, focusId } = project.view;
+  const refocus = $<HTMLOptionElement>('refocus-filter');
+  const previous = $<HTMLOptionElement>('previous-filter');
+  const canRefocus = hasPerson && filter !== 'all' && filter !== 'pets' && focusId !== selected;
+  refocus.hidden = refocus.disabled = !canRefocus;
+  previous.hidden = !canRefocus;
+  const label = Array.from(control.options).find(option => option.value === filter)?.textContent;
+  previous.textContent = canRefocus ? `Текущий · ${label}` : '';
+  control.value = canRefocus ? previous.value : filter;
 }
 const motionFields = [['tree-animations','animateGrowth'], ['tree-float','animateFloat'], ['tree-attraction','animateAttraction'], ['tree-lightning','animateLightning']] as const;
 function refresh(panel = true): void {
@@ -314,7 +324,6 @@ function refresh(panel = true): void {
   $('zoom-label').textContent = Math.round(project.view.camera.zoom * 100) + '%';
   refreshHouseOptions(); refreshSelectionControls();
   $<HTMLButtonElement>('undo').disabled = !undo.length; $<HTMLButtonElement>('redo').disabled = !redo.length;
-  $<HTMLSelectElement>('filter').value = project.view.filter;
   $<HTMLSelectElement>('layout-mode').value = project.view.layoutMode;
   $('ego-focus').hidden = project.view.layoutMode !== 'ego';
   const ego = project.people.find(x => x.id === project.view.egoId);
@@ -425,6 +434,7 @@ function renderRelatives(): void {
 }
 const tree = new TreeCanvas(canvasElement, () => project, () => selected, {
   dismiss: () => { actionFor=undefined; }, select,
+  holidayHats: () => holiday.hatsEnabled(),
   measureFrames: usageStatistics.enabled, measureFrame: usageStatistics.measureFrame,
   personPicked: rememberPerson,
   canvasAction: usageStatistics.canvasAction, edit: () => { if (!viewing) beginEdit(); },
@@ -442,6 +452,7 @@ const tree = new TreeCanvas(canvasElement, () => project, () => selected, {
   },
   cameraChanged: () => { $('zoom-label').textContent = Math.round(project.view.camera.zoom * 100) + '%'; window.desktop.viewChanged?.(project); }
 }, experimentalDates, getSuffixes, window.desktop.cardImage);
+const holiday = installHoliday(() => tree.request());
 function frameLayout(): void {
   const ego = project.view.egoId, visible = visiblePeople(project);
   if (project.view.layoutMode !== 'ego' || project.view.filter !== 'all' || !ego || !visible.has(ego)) { tree.fit(); return; }
@@ -919,8 +930,9 @@ $('save').addEventListener('click', () => void save()); $('save-as').addEventLis
 $('zoom-in').addEventListener('click', () => tree.zoom(1.2)); $('zoom-out').addEventListener('click', () => tree.zoom(1 / 1.2));
 $('filter').addEventListener('change', () => {
   const value = $<HTMLSelectElement>('filter').value;
+  if (value === 'previous') return;
   const filter = value==='refocus' ? project.view.filter : value as Project['view']['filter'];
-  if (!commitQuick() || !commitForm()) { $<HTMLSelectElement>('filter').value = project.view.filter; return; }
+  if (!commitQuick() || !commitForm()) { refreshFilterSelection(); return; }
   changeLayout(view => { delete view.addedUnderFilter; view.filter = filter; view.focusId = filter === 'pets' ? undefined : selected; });
 });
 input('show-pets').onchange = () => {

@@ -1,6 +1,7 @@
 import { cardBox, cardOutline, type CardBox } from './card-geometry.js';
 import { SmoothZoom } from './smooth-zoom.js';
 import { drawPortrait } from './portrait.js';
+import { drawHolidayHat } from './holiday.js';
 import { edgePaths, distanceToEdge, type EdgePath } from './edges.js';
 import { bloodScores, visiblePeople, type Project, type Position, type Person, type Media, type PortraitFrame } from './domain.js';
 import { CARD_H, CARD_W } from './layout.js';
@@ -16,6 +17,7 @@ export interface CanvasCallbacks {
   personPicked?(id: string): void;
   canvasAction?(action: 'tree.card' | 'tree.edge' | 'tree.background'): void;
   measureFrames?(): boolean;
+  holidayHats?(): boolean;
   measureFrame?(frameTime: number, drawMs: number, queuedAt: number, waitMs: number): void;
 }
 type ScreenPoint = { x: number; y: number };
@@ -505,6 +507,7 @@ export class TreeCanvas {
     }
     this.images.beginFrame();
     ctx.setLineDash([]);
+    const hats = c.zoom >= .32 && this.callbacks.holidayHats?.();
     for (const entry of cards) {
       const {person,box} = entry, move = motion?.card(entry);
       const n = p.view.nodes[person.id]; if (!n) continue;
@@ -572,7 +575,10 @@ export class TreeCanvas {
         let y=box.y+Math.max(4,below ? Math.min(restingTop,lastRowFits) : restingTop);
         if(photo) {
           const image=this.images.get(photo,p.view.portraits?.[person.id]);
-          if(image)drawPortrait(ctx,image,{shape:p.view.portraitShape??'rounded',x:.5,y:.5,zoom:1},mid-size/2,y,size);
+          if (image) {
+            drawPortrait(ctx,image,{shape:p.view.portraitShape??'rounded',x:.5,y:.5,zoom:1},mid-size/2,y,size);
+            if (hats) drawHolidayHat(ctx,mid-size*.34,Math.max(box.y+2,y-size*.19),size*.68);
+          }
           y+=size+2;
         }
         for(const [i,row] of rows.entries()){
@@ -587,7 +593,11 @@ export class TreeCanvas {
       if (portrait) {
         const frame = p.view.portraits?.[person.id], image = this.images.get(portrait, frame);
         inset = CARD_H - 6;
-        if (image) drawPortrait(ctx, image, { shape: p.view.portraitShape ?? 'rounded', x: 0.5, y: 0.5, zoom: 1 }, n.x + 4, n.y + 4, CARD_H - 8);
+        if (image) {
+          const size = CARD_H - 8;
+          drawPortrait(ctx, image, { shape: p.view.portraitShape ?? 'rounded', x: 0.5, y: 0.5, zoom: 1 }, n.x + 4, n.y + 4, size);
+          if (hats) drawHolidayHat(ctx,n.x+4+size*.16,n.y+3,size*.68);
+        }
       }
       const subline = shape==='patronymic' ? patronymic : '', width = CARD_W - 24 - inset;
       const mid = n.x + (CARD_W + inset) / 2;

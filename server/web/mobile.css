@@ -43,6 +43,8 @@ body.family-mobile > main { display: flex; }
   min-height: 0;
 }
 
+.family-mobile #holiday-snowfall { grid-area:2 / 1; }
+
 .family-mobile .canvas-toolbar,
 .family-mobile .canvas-bottom {
   position: static;

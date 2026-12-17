@@ -1,6 +1,6 @@
 {
   "name": "project-yggdrasil",
-  "version": "0.9.5.2",
+  "version": "0.9.6",
   "private": true,
   "type": "module",
   "main": "dist/main.js",
