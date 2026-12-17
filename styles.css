@@ -296,18 +296,8 @@ body:is([data-font=bold],[data-font=pt-serif]),
 body:is([data-font=bold],[data-font=pt-serif]) :is(.brand strong,.mark,.seed,h1,h2,.info-button,#biography-sheet,.calendar-chart text,.pin-card) { font-family:var(--ui-face) }
 .mark { display:grid;place-items:center;line-height:1;padding-top:3px }
 .mark:has(#holiday-logo) { position:relative }
-#holiday-logo { position:absolute; width:39px; height:auto; top:-14px; left:3px; pointer-events:none; }
-#holiday-snowfall { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
-#holiday-snowfall::before, #holiday-snowfall::after {
-  content:""; position:absolute; inset:-230px 0 0;
-  background-image:radial-gradient(circle at 22px 97px,#dcecffb0 0 1px,transparent 1.7px),
-    radial-gradient(circle at 107px 36px,#edf5ffd0 0 1.4px,transparent 2.2px),
-    radial-gradient(circle at 171px 162px,#dcecff88 0 1px,transparent 1.5px);
-  background-size:211px 230px; animation:holiday-snowfall 18s linear infinite;
-}
-#holiday-snowfall::after { background-position:81px 61px; opacity:.5; animation-duration:28s; }
-@keyframes holiday-snowfall { to { transform:translateY(230px); } }
-@media (prefers-reduced-motion:reduce) { #holiday-snowfall { display:none; } }
+#holiday-logo { position:absolute; width:39px; height:auto; top:-18px; left:1px; pointer-events:none; transform:rotate(-8deg); }
+#holiday-snowfall { position:absolute; inset:0; pointer-events:none; }
 #save.proposal-idle {
   color:#ffe596; border:1px dashed #e0bf58;
   background:repeating-linear-gradient(45deg,transparent 0 7px,#dadada12 7px 8px),#3b3b40;

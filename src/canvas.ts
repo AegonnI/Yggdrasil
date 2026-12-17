@@ -1,7 +1,7 @@
 import { cardBox, cardOutline, type CardBox } from './card-geometry.js';
 import { SmoothZoom } from './smooth-zoom.js';
 import { drawPortrait } from './portrait.js';
-import { drawHolidayHat } from './holiday.js';
+import { drawPortraitHat } from './holiday.js';
 import { edgePaths, distanceToEdge, type EdgePath } from './edges.js';
 import { bloodScores, visiblePeople, type Project, type Position, type Person, type Media, type PortraitFrame } from './domain.js';
 import { CARD_H, CARD_W } from './layout.js';
@@ -18,6 +18,7 @@ export interface CanvasCallbacks {
   canvasAction?(action: 'tree.card' | 'tree.edge' | 'tree.background'): void;
   measureFrames?(): boolean;
   holidayHats?(): boolean;
+  syncSnow?(): void;
   measureFrame?(frameTime: number, drawMs: number, queuedAt: number, waitMs: number): void;
 }
 type ScreenPoint = { x: number; y: number };
@@ -424,7 +425,7 @@ export class TreeCanvas {
     if (this.pending) return; this.pending = true;
     const measure = this.callbacks.measureFrame;
     if (!measure || !this.callbacks.measureFrames?.()) {
-      requestAnimationFrame(() => { this.pending = false; this.draw(); });
+      requestAnimationFrame(() => { this.pending = false; this.draw(); this.callbacks.syncSnow?.(); });
       return;
     }
     const queuedAt = performance.now();
@@ -433,6 +434,7 @@ export class TreeCanvas {
       this.pending = false;
       this.draw();
       measure(frameTime, performance.now() - started, queuedAt, started - queuedAt);
+      this.callbacks.syncSnow?.();
     });
   }
   private draw(): void {
@@ -451,9 +453,11 @@ export class TreeCanvas {
     const face = p.view.treeFont === false ? 'standard' : p.view.uiFont ?? 'pt-serif';
     const font = face === 'bold' ? '"Segoe UI Semibold", sans-serif' : (face === 'pt-serif' || face === 'nordic') ? '"PT Serif", Georgia, serif' : '"Segoe UI", sans-serif';
     const overview=visible.size>=5000 && c.zoom<=.20;
+    const hats = c.zoom >= .32 && this.callbacks.holidayHats?.();
     const motion=this.motion=this.prepareMotion(geometry,now,dt,overview), margin=8/c.zoom+(motion ? MOTION_MARGIN : 0);
     this.prepareLightning(geometry,now,overview);
-    const left=-c.x/c.zoom-margin, right=(w-c.x)/c.zoom+margin, top=-c.y/c.zoom-margin, bottom=(h-c.y)/c.zoom+margin;
+    const left=-c.x/c.zoom-margin, right=(w-c.x)/c.zoom+margin, top=-c.y/c.zoom-margin;
+    const bottom=(h-c.y)/c.zoom+margin+(hats ? CARD_H/2 : 0);
     const {cards,edges}=this.itemsIn({left,right,top,bottom},geometry);
     if ((motion || this.lightning) && (cards.length || edges.length)) this.request();
     const active=geometry.byEdge.get(this.selectedEdge ?? '')?.edge;
@@ -507,7 +511,7 @@ export class TreeCanvas {
     }
     this.images.beginFrame();
     ctx.setLineDash([]);
-    const hats = c.zoom >= .32 && this.callbacks.holidayHats?.();
+    const circle = p.view.portraitShape === 'circle';
     for (const entry of cards) {
       const {person,box} = entry, move = motion?.card(entry);
       const n = p.view.nodes[person.id]; if (!n) continue;
@@ -552,7 +556,7 @@ export class TreeCanvas {
         ctx.restore();
       }
       if (shape && shape!=='classic' && shape!=='patronymic') {
-        ctx.clip(outline); ctx.textAlign='center'; const mid=box.x+box.width/2;
+        ctx.save(); ctx.clip(outline); ctx.textAlign='center'; const mid=box.x+box.width/2;
         if (p.view.cardShape==='leaf') {
           ctx.save(); ctx.globalAlpha=.24; ctx.strokeStyle=style.stroke; ctx.lineWidth=1;
           ctx.beginPath(); ctx.moveTo(mid,box.y+box.height);
@@ -573,31 +577,29 @@ export class TreeCanvas {
         const restingTop = (box.height-size-baseRows*15)/2;
         const lastRowFits = box.height-size-(photo ? 2 : 0)-rows.length*15;
         let y=box.y+Math.max(4,below ? Math.min(restingTop,lastRowFits) : restingTop);
+        const portraitTop = y;
+        const image = photo && this.images.get(photo,p.view.portraits?.[person.id]);
         if(photo) {
-          const image=this.images.get(photo,p.view.portraits?.[person.id]);
-          if (image) {
-            drawPortrait(ctx,image,{shape:p.view.portraitShape??'rounded',x:.5,y:.5,zoom:1},mid-size/2,y,size);
-            if (hats) drawHolidayHat(ctx,mid-size*.34,Math.max(box.y+2,y-size*.19),size*.68);
-          }
+          if (image) drawPortrait(ctx,image,{shape:p.view.portraitShape??'rounded',x:.5,y:.5,zoom:1},mid-size/2,y,size);
           y+=size+2;
         }
         for(const [i,row] of rows.entries()){
           ctx.font=(i===0?'500 14px ':'12px ')+font;ctx.fillStyle=i===0?'#dadada':'#c3bcaa';
           ctx.fillText(row,mid,y+12,box.width*(p.view.cardShape==='vertical'?.92:.72));y+=15;
         }
+        ctx.restore();
+        if (hats && image) drawPortraitHat(ctx,mid-size/2,portraitTop,size,circle);
         ctx.restore();continue;
       }
+      ctx.save();
       ctx.beginPath(); ctx.rect(n.x + 3, n.y + 3, CARD_W - 6, CARD_H - 6); ctx.clip();
       let inset = 0;
       const portrait = person.portraitId ? media.get(person.portraitId) : undefined;
+      const image = portrait && this.images.get(portrait,p.view.portraits?.[person.id]);
+      const size = CARD_H - 8;
       if (portrait) {
-        const frame = p.view.portraits?.[person.id], image = this.images.get(portrait, frame);
         inset = CARD_H - 6;
-        if (image) {
-          const size = CARD_H - 8;
-          drawPortrait(ctx, image, { shape: p.view.portraitShape ?? 'rounded', x: 0.5, y: 0.5, zoom: 1 }, n.x + 4, n.y + 4, size);
-          if (hats) drawHolidayHat(ctx,n.x+4+size*.16,n.y+3,size*.68);
-        }
+        if (image) drawPortrait(ctx, image, { shape: p.view.portraitShape ?? 'rounded', x: 0.5, y: 0.5, zoom: 1 }, n.x + 4, n.y + 4, size);
       }
       const subline = shape==='patronymic' ? patronymic : '', width = CARD_W - 24 - inset;
       const mid = n.x + (CARD_W + inset) / 2;
@@ -625,6 +627,8 @@ export class TreeCanvas {
           if (scoreWidth > 0) ctx.fillText(score,mid + width/2,n.y+dateY+13,scoreWidth);
         } else ctx.fillText('Родословная: ' + score,mid,n.y+64);
       }
+      ctx.restore();
+      if (hats && image) drawPortraitHat(ctx,n.x+4,n.y+4,size,circle);
       ctx.restore();
     }
     this.images.endFrame();

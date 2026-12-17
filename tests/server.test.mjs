@@ -252,6 +252,11 @@ test('family server moderates access and revisions, preserves the exact photo, a
         await phone.goto(page.url());
         await phone.locator('body.family-mobile.viewing').waitFor();
         await phone.locator('#save-state').filter({hasText:'Проект открыт'}).waitFor({state:'attached'});
+        await phone.waitForFunction(() => {
+          const tree=document.querySelector('#canvas').getBoundingClientRect();
+          const snow=document.querySelector('#holiday-snowfall').getBoundingClientRect();
+          return tree.x===snow.x && tree.y===snow.y && tree.width===snow.width && tree.height===snow.height;
+        });
         const tapCenter=async()=>{
           const b=await phone.locator('#canvas').boundingBox();
           await phone.touchscreen.tap(b.x+b.width/2,b.y+b.height/2);

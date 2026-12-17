@@ -435,6 +435,7 @@ function renderRelatives(): void {
 const tree = new TreeCanvas(canvasElement, () => project, () => selected, {
   dismiss: () => { actionFor=undefined; }, select,
   holidayHats: () => holiday.hatsEnabled(),
+  syncSnow: () => holiday.syncSnow(),
   measureFrames: usageStatistics.enabled, measureFrame: usageStatistics.measureFrame,
   personPicked: rememberPerson,
   canvasAction: usageStatistics.canvasAction, edit: () => { if (!viewing) beginEdit(); },
@@ -452,7 +453,7 @@ const tree = new TreeCanvas(canvasElement, () => project, () => selected, {
   },
   cameraChanged: () => { $('zoom-label').textContent = Math.round(project.view.camera.zoom * 100) + '%'; window.desktop.viewChanged?.(project); }
 }, experimentalDates, getSuffixes, window.desktop.cardImage);
-const holiday = installHoliday(() => tree.request());
+const holiday = installHoliday(() => tree.request(), () => project.view.camera, canvasElement);
 function frameLayout(): void {
   const ego = project.view.egoId, visible = visiblePeople(project);
   if (project.view.layoutMode !== 'ego' || project.view.filter !== 'all' || !ego || !visible.has(ego)) { tree.fit(); return; }
