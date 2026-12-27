@@ -161,10 +161,11 @@ body.family-mobile > main { display: flex; }
 .family-mobile #preferences-panel input[type=checkbox] { width:19px; height:19px; flex:none }
 body.family-mobile.viewing > main { display:flex; flex-direction:column }
 body.family-mobile.viewing > main > .tools {
-  display:grid; order:2; grid-template-columns:1fr 1.35fr 1fr; gap:6px; width:100%;
+  display:grid; order:2; grid-template-columns:repeat(6,minmax(0,1fr)); gap:6px; width:100%;
   padding:0 8px 7px; border:0; background:#232323; max-height:none;
 }
-body.family-mobile.viewing > main > .tools .wide { margin:0; padding:6px 3px; justify-content:center; font-size:13px; text-align:center; width:100% }
+body.family-mobile.viewing > main > .tools :is(#book,#birth-map) { grid-column:span 3 }
+body.family-mobile.viewing > main > .tools .wide { grid-column:span 2; margin:0; padding:6px 3px; justify-content:center; font-size:13px; text-align:center; width:100% }
 .family-mobile.viewing .workspace { min-height:0 }
 .family-mobile.viewing #save-state { display:none }
 .family-mobile #card-biography { grid-area:1/1; font-weight:600; padding:8px 15px }

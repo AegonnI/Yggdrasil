@@ -1,3 +1,7 @@
+import { historyEntries, siblingReview } from './history.js';
+import { renderFan } from './fan.js';
+import { previewBook } from './book.js';
+import type { LifeEvent } from './domain.js';
 import { inferDates, withEstimatedDates, type DateEstimates } from './experimental-dates.js';
 import { hsl, hexColor, suggestHouseColor } from './house-colors.js';
 import type { RecentProject } from './recent-projects.js';
@@ -26,6 +30,7 @@ import type { View, ProjectCalendar, House } from './domain.js';
 
 declare global {
   interface Window { finishUsageStatistics?: () => Promise<void>; desktop: {
+    exportBook?(): Promise<boolean>;
     openMapCredits(): Promise<void>;
     openGoogleMaps(query: string): Promise<void>;
     searchPlaces(query: string, near?: Place): Promise<Place[]>;
@@ -936,6 +941,7 @@ for (const control of filterButtons) control.onclick = () => {
   const filter = control.dataset.filter as View['filter'];
   const focusId = filter === 'all' || filter === 'pets' ? undefined : selected;
   if (!commitQuick() || !commitForm()) return;
+  if (filter==='ancestors' && focusId && input('fan-mode').checked) return openFan(focusId);
   if (project.view.filter === filter && project.view.focusId === focusId && !project.view.addedUnderFilter?.length) return;
   changeLayout(view => { delete view.addedUnderFilter; view.filter = filter; view.focusId = focusId; });
 };
@@ -1406,8 +1412,8 @@ $('calendar-settings').onclick = () => {
   const apply = button('Применить календари', () => {
     try {
       validateCalendars(draft);
-      const dates = [...project.people.flatMap(p => [p.birth, p.death]), ...project.marriages.flatMap(m => [m.start, m.end])].filter(Boolean) as NonNullable<Person['birth']>[];
-      if (!dates.every(date => dateCalendarValid(date, draft))) throw new Error('Нельзя удалить календарь или эру, на которые ссылаются даты людей или браков. Сначала измените эти даты.');
+      const dates = [...project.people.flatMap(p => [p.birth, p.death]), ...project.marriages.flatMap(m => [m.start, m.end]), ...project.people.flatMap(p=>p.events?.map(e=>e.date) ?? []), ...project.media.map(m=>m.archive?.date)].filter(Boolean) as NonNullable<Person['birth']>[];
+      if (!dates.every(date => dateCalendarValid(date, draft))) throw new Error('Нельзя удалить календарь или эру, на которые ссылаются даты в проекте. Сначала измените эти даты.');
       change(() => { project.calendar = structuredClone(draft); }); dialogHasDraft = undefined; closeDialog();
       message(draft.mode === 'fantasy' ? 'Режим фэнтези включён. Возраст вычисляется по разности годов.' : 'Календари сохранены. Возраст в обычном режиме учитывает день рождения.');
     } catch (e) { error.textContent = (e as Error).message; }
@@ -1569,7 +1575,7 @@ function biography(p: Person, editing = false, tabId?: string, focusTab = false)
   panel.append(preview);
   if (focusTab) restoreFocus();
   if (active) return;
-  for (const [kind, label] of [['portrait', 'Изображения человека'], ['work', 'Работы']] as const) {
+  for (const [kind, label] of [['portrait', 'Изображения человека'], ['work', 'Работы'], ['document','Документы']] as const) {
     if (viewing && !galleryMedia(p.id,kind).length) continue;
     const heading = document.createElement('h3'), grid = document.createElement('div'); heading.textContent = label;
     body.append(document.createElement('hr'), heading, grid); renderMediaGrid(grid, p.id, kind, back);
@@ -1729,6 +1735,9 @@ function appendPeoplePages<T>(container: HTMLElement, values: T[], idOf: (value:
 function renderIssues(): void {
   const ids = statisticsPeople(), people = project.people.filter(p => ids.has(p.id));
   const container = $('stats-issues'); container.replaceChildren();
+  const review=siblingReview(project,ids);
+  const open=button('Братья и сёстры с разными или неуказанными родителями ('+review.people.size+')',()=>reviewSiblings(review));
+  open.id='review-siblings'; open.disabled=!review.people.size; container.append(open);
   const { missingParent, missingMarriage } = familyCompleteness(project);
   const groups: [string, (p: Person) => boolean][] = [
     ['Родитель в браке, второй не назначен', p => missingParent.has(p.id)],
@@ -2024,7 +2033,7 @@ async function readImage(file: File): Promise<string> {
   try { await image.decode(); } catch { throw new Error('Не удалось открыть изображение. Проверьте, что файл читается.'); }
   return data;
 }
-function upload(personId?: string, portrait = false): void {
+function upload(personId?: string, portrait = false, category:Media['kind']='portrait'): void {
   const file = document.createElement('input'); file.type = 'file'; file.accept = 'image/*';
   const originalProject = project;
   file.onchange = async () => { if (!file.files?.[0]) return; try {
@@ -2033,7 +2042,7 @@ function upload(personId?: string, portrait = false): void {
     const attachment = window.desktop.uploadImage ? await window.desktop.uploadImage(source)
       : { id:crypto.randomUUID(), dataUrl:await readImage(source) };
     if (project !== originalProject || (personId && !project.people.some(p => p.id === personId))) return;
-    const media: Media = { ...attachment, title: source.name, caption: '', kind: 'portrait', personIds: personId ? [personId] : [], authorIds: [] };
+    const media: Media = { ...attachment, title: source.name, caption: '', kind: category, personIds: personId ? [personId] : [], authorIds: [] };
     change(() => { project.media.push(media); if (portrait && personId) setPortrait(project, personId, media.id); });
     if (portrait && personId) { message('Основное фото добавлено в карточку и галерею'); portraitEditor(personId, () => gallery(personId)); } else mediaEditor(media.id, personId);
   } catch (e) { message((e as Error).message, true); } }; file.click();
@@ -2048,7 +2057,7 @@ function gallery(personId?: string, initialKind = ''): void {
   search.type = 'search'; search.id = 'gallery-query'; search.placeholder = 'Имя, дом, дата или подпись';
   search.setAttribute('aria-label','Поиск в галерее');
   type.setAttribute('aria-label','Тип изображения');
-  for (const [label,value] of [['Все изображения',''],['Люди','portrait'],['Работы','work']]) type.add(new Option(label,value));
+  for (const [label,value] of [['Все изображения',''],['Люди','portrait'],['Работы','work'],['Документы','document']]) type.add(new Option(label,value));
   type.value = initialKind;
   const filters = personFilters(project.houses, project.calendar.mode==='fantasy', () => draw());
   const clear = button('Все люди ×', () => gallery(undefined,type.value));
@@ -2059,7 +2068,7 @@ function gallery(personId?: string, initialKind = ''): void {
   }
   bar.append(search,type);
   if (!viewing) {
-    const uploadButton=button('＋ Загрузить', () => upload(personId));
+    const uploadButton=button('＋ Загрузить', () => upload(personId,false,(type.value || 'portrait') as Media['kind']));
     uploadButton.setAttribute('aria-label','Загрузить изображение'); bar.append(uploadButton);
     if (personId) {
       const portrait=button('Загрузить основное фото',()=>upload(personId,true)); portrait.id='upload-portrait'; tools.append(portrait);
@@ -2106,7 +2115,7 @@ function gallery(personId?: string, initialKind = ''): void {
       if (!term && !withFilters) return true;
       const ids=[...m.personIds,...m.authorIds,...Array.from(m.caption.matchAll(/\[[^\]]*\]\(person:([^)]*)\)/g), match=>match[1]!)];
       if (withFilters && !ids.some(id=>allowed.has(id))) return false;
-      return ids.some(id=>matches.has(id)) || normalizePersonQuery(m.title+' '+m.caption).includes(term);
+      return ids.some(id=>matches.has(id)) || normalizePersonQuery(m.title+' '+m.caption+' '+formatDate(m.archive?.date,false,project.calendar)).includes(term);
     });
     summary.textContent='Изображений · '+rows.length;
     renderMediaGrid(grid,personId,type.value,()=>gallery(personId,type.value),rows);
@@ -2179,10 +2188,32 @@ function mediaViewer(m: Media, back: () => void, showMarkers = false, rows: Medi
   if (rows.length > 1) body.append(iconButton('‹', 'Предыдущее фото', () => move(-1)), document.createTextNode((index + 1) + ' / ' + rows.length), iconButton('›', 'Следующее фото', () => move(1)));
   body.append(iconButton('−', 'Уменьшить', () => scale(1 / 1.4)), iconButton('+', 'Увеличить', () => scale(1.4)), labels);
   if (!viewing) body.append(button('Редактировать метки', () => mediaEditor(m.id, undefined, () => mediaViewer(m, rebuild, true, rows, rebuild))));
+  if(m.archive?.date) body.append(document.createTextNode(formatDate(m.archive.date,false,project.calendar)));
+  if(m.archive?.source) {
+    const source=document.createElement('input'); source.readOnly=true; source.value=m.archive.source;
+    source.setAttribute('aria-label','Ссылка на источник'); source.onclick=()=>source.select(); body.append(source);
+  }
+  let fullUrl:string|undefined;
+  const controller=new AbortController();
+  if(window.desktop.originalImage) {
+    const full=button('Показать оригинал',async()=>{
+      full.disabled=true;
+      try {
+        const response=await fetch(window.desktop.originalImage!(m.id),{signal:controller.signal});
+        if(!response.ok) throw Error();
+        const blob=await response.blob();
+        if(controller.signal.aborted) return;
+        fullUrl=URL.createObjectURL(blob); img.src=fullUrl; full.hidden=true;
+      } catch {
+        full.textContent='Повторить загрузку оригинала'; full.disabled=false;
+      }
+    });
+    body.append(full);
+  }
   body.append(viewport);
   img.onload = resize; img.alt = m.title; viewport.append(stage); stage.append(img, pins); const clearPins = drawMarkers(pins, m.markers); img.src = m.dataUrl;
   viewport.addEventListener('wheel', e => { e.preventDefault(); const rect = viewport.getBoundingClientRect(); scale(Math.exp(-e.deltaY * (e.deltaMode === 1 ? 16 : 1) * .002), e.clientX-rect.left, e.clientY-rect.top); }, { passive: false });
-  const observer = new ResizeObserver(resize); observer.observe(viewport); dialogCleanup = () => { dialog.removeEventListener('keydown', onArrow); observer.disconnect(); motion.cancel(); clearPins(); };
+  const observer = new ResizeObserver(resize); observer.observe(viewport); dialogCleanup = () => { dialog.removeEventListener('keydown', onArrow); controller.abort(); if(fullUrl)URL.revokeObjectURL(fullUrl); observer.disconnect(); motion.cancel(); clearPins(); };
   const caption = document.createElement('div'); caption.className = 'markdown-preview'; caption.innerHTML = markdown(m.caption); body.append(caption);
 }
 function galleryMedia(personId?: string, kind = '') {
@@ -2238,7 +2269,11 @@ function mediaEditor(id: string, personId?: string, back: () => void = () => gal
   const body = showDialog('Изображение'), img = document.createElement('img'); img.src = m.dataUrl; img.alt = m.title; img.className = 'media-full';
   const title = document.createElement('input'); title.value = m.title; title.setAttribute('aria-label', 'Название изображения');
   const caption = document.createElement('textarea'); caption.value = m.caption; caption.setAttribute('aria-label', 'Подпись изображения'); caption.placeholder = 'Свободный текст. Добавьте ссылки на людей кнопкой ниже.';
-  const kind = document.createElement('select'); kind.setAttribute('aria-label', 'Категория'); kind.add(new Option('Изображение человека / семейное фото', 'portrait')); kind.add(new Option('Работа (картина и т. п.)', 'work')); kind.value = m.kind;
+  const kind = document.createElement('select'); kind.setAttribute('aria-label', 'Категория'); kind.add(new Option('Изображение человека / семейное фото', 'portrait')); kind.add(new Option('Работа (картина и т. п.)', 'work')); kind.add(new Option('Документ','document')); kind.value = m.kind;
+  const when=historyDate(m.archive?.date), source=document.createElement('input');
+  source.value=m.archive?.source ?? ''; source.type='url'; source.placeholder='Ссылка на источник'; source.setAttribute('aria-label',source.placeholder);
+  const describe=()=>{caption.placeholder=kind.value==='document'?'Описание или расшифровка':'Подпись изображения';};
+  kind.onchange=describe; describe();
   const picker = personPicker('Добавить человека'), tags = document.createElement('div');
   let depicted = [...m.personIds], authors = [...m.authorIds];
   let markers = (m.markers ?? []).map(point => ({ ...point }));
@@ -2302,9 +2337,15 @@ function mediaEditor(id: string, personId?: string, back: () => void = () => gal
     tagFilter.apply();
   };
   const original = JSON.stringify([m.title, m.caption, m.kind, m.personIds, m.authorIds, m.markers ?? []]);
-  dialogHasDraft = () => original !== JSON.stringify([title.value, caption.value, kind.value, depicted, authors, markers]);
-  const apply = () => { for (const match of caption.value.matchAll(/\[[^\]]*\]\(person:([^)]*)\)/g)) if (!project.people.some(p => p.id === match[1])) { message('Ссылка в подписи ведёт к отсутствующему человеку.', true); return false; } change(() => { m.title = title.value; m.caption = caption.value; m.kind = kind.value as Media['kind']; m.personIds = depicted; m.markers = markers; m.authorIds = authors; for (const p of project.people) if (p.portraitId === m.id && (m.kind !== 'portrait' || !depicted.includes(p.id))) setPortrait(project, p.id); }); dialogHasDraft = undefined; return true; };
-  body.append(layout, title, kind, caption, picker.root, reassign, button('Вставить ссылку в текст', () => { const p = project.people.find(x => x.id === picker.select.value); if (p) { const name = (displayName(p, project.view.settings, getSuffixes().get(p.id)) || 'человек').replace(/[\[\]]/g, ''); caption.setRangeText(`[${name}](person:${p.id})`, caption.selectionStart, caption.selectionEnd, 'end'); caption.focus(); } }), button('Отметить изображённого', () => { if (picker.select.value && !depicted.includes(picker.select.value)) depicted.push(picker.select.value); draw(); }), button('Отметить автора работы', () => { if (picker.select.value && !authors.includes(picker.select.value)) authors.push(picker.select.value); kind.value = 'work'; draw(); }),
+  dialogHasDraft = () => when.changed() || source.value!==(m.archive?.source ?? '') || original !== JSON.stringify([title.value, caption.value, kind.value, depicted, authors, markers]);
+  const error=document.createElement('p'); error.setAttribute('role','alert');
+  const apply = () => {
+    let date;
+    try { date=when.read(); } catch(e) {error.textContent=(e as Error).message;return false;}
+    const url=source.value.trim();
+    if(url && (!/^https?:\/\//i.test(url) || !URL.canParse(url))) {error.textContent='Укажите адрес с http:// или https://';return false;}
+    for (const match of caption.value.matchAll(/\[[^\]]*\]\(person:([^)]*)\)/g)) if (!project.people.some(p => p.id === match[1])) { message('Ссылка в подписи ведёт к отсутствующему человеку.', true); return false; } change(() => { if(date || url || m.archive) m.archive={date,source:url || undefined}; m.title = title.value; m.caption = caption.value; m.kind = kind.value as Media['kind']; m.personIds = depicted; m.markers = markers; m.authorIds = authors; for (const p of project.people) if (p.portraitId === m.id && (m.kind !== 'portrait' || !depicted.includes(p.id))) setPortrait(project, p.id); }); dialogHasDraft = undefined; return true; };
+  body.append(layout, title, kind, when.root, source, caption, error, picker.root, reassign, button('Вставить ссылку в текст', () => { const p = project.people.find(x => x.id === picker.select.value); if (p) { const name = (displayName(p, project.view.settings, getSuffixes().get(p.id)) || 'человек').replace(/[\[\]]/g, ''); caption.setRangeText(`[${name}](person:${p.id})`, caption.selectionStart, caption.selectionEnd, 'end'); caption.focus(); } }), button('Отметить изображённого', () => { if (picker.select.value && !depicted.includes(picker.select.value)) depicted.push(picker.select.value); draw(); }), button('Отметить автора работы', () => { if (picker.select.value && !authors.includes(picker.select.value)) authors.push(picker.select.value); if(kind.value!=='document') kind.value = 'work'; draw(); }),
     button('Сохранить изображение', () => { if (apply()) back(); }),
     button('Основное фото выбранного человека', () => { const who = picker.select.value || personId; if (!who || kind.value !== 'portrait') { message('Выберите человека и категорию изображения человека.', true); return; } if (!depicted.includes(who)) depicted.push(who); if (!apply()) return; change(() => { setPortrait(project, who, m.id); }); portraitEditor(who); }),
     button('Удалить изображение', () => { if (!confirm('Удалить изображение из галереи и карточек? Можно отменить.')) return; change(() => { project.media = project.media.filter(x => x.id !== id); for (const p of project.people) if (p.portraitId === id) setPortrait(project, p.id); }); dialogHasDraft = undefined; back(); })); draw();
@@ -2436,3 +2477,110 @@ function portraitEditor(personId: string, back: () => void = closeDialog): void 
   body.append(hint, preview, controls, status, button('Сбросить кадрирование', () => { motion.cancel(); Object.assign(frame, defaultPortraitFrame()); sync(); edited(); }), apply);
   image.src = media.dataUrl;
 }
+
+function openFan(id:string) {
+  renderFan(showDialog('Веер предков'),project,id,personLabel,id=>jumpToPerson(id,true,true),openFan);
+}
+
+function reviewSiblings(review:ReturnType<typeof siblingReview>) {
+  const body=showDialog('Братья и сёстры'), people=new Map(project.people.map(p=>[p.id,p]));
+  const note=document.createElement('p'); note.textContent='Разные родители могут быть указаны верно. Связи остаются без изменений.';
+  body.append(note);
+  const card=(id:string)=>{
+    const p=people.get(id)!;
+    return houseColor(button(personLabel(p),()=>{ $('close-stats').click(); jumpToPerson(id,true,true); }),p);
+  };
+  function* rows() {
+    for(const [parent,groups] of review.families) {
+      const section=document.createElement('section'); section.className='sibling-group';
+      section.append('Общий родитель ',card(parent)); body.append(section);
+      for(const [second,children] of groups) {
+        const group=document.createElement('div'); group.className='history-tools';
+        group.append('Второй родитель ',second?card(second):'не указан');
+        section.append(group);
+        const cards=document.createElement('div'); cards.className='history-tools'; section.append(cards);
+        for(const child of children) {cards.append(card(child));yield;}
+      }
+    }
+  }
+  const iterator=rows();
+  const more=button('Показать ещё',()=>{
+    more.remove();
+    for(let i=0;i<60;i++) if(iterator.next().done)return;
+    body.append(more);
+  });
+  more.click();
+}
+
+function historyDate(original?:Person['birth']) {
+  const root=document.createElement('label'), field=document.createElement('input'), era=document.createElement('select');
+  configureDateField(field,era,original);
+  field.setAttribute('aria-label','Дата'); era.setAttribute('aria-label','Эра');
+  field.placeholder+=' или ~1955';
+  root.append('Дата',field,era);
+  return {root,changed:()=>field.value!==field.dataset.renderedValue || era.value!==era.dataset.renderedValue,
+    read:()=>parseDateField(field,era,original)};
+}
+
+function eventEditor(person:Person,back:()=>void,event?:LifeEvent) {
+  const body=showDialog(personLabel(person)), title=document.createElement('input'), description=document.createElement('textarea');
+  const when=historyDate(event?.date), error=document.createElement('p'); error.setAttribute('role','alert');
+  title.placeholder='Событие'; title.setAttribute('aria-label','Событие'); title.value=event?.title ?? '';
+  description.placeholder='Описание'; description.setAttribute('aria-label','Описание'); description.value=event?.description ?? '';
+  dialogHasDraft=()=>when.changed() || title.value!==(event?.title ?? '') || description.value!==(event?.description ?? '');
+  body.append(title,when.root,description,error,button('Сохранить событие',()=>{
+    try {
+      const date=when.read();
+      if(!date || !title.value.trim()) throw Error('Укажите событие и дату.');
+      const item={id:event?.id ?? crypto.randomUUID(),date,title:title.value.trim(),description:description.value};
+      change(()=>{if(event) Object.assign(event,item); else (person.events ??= []).push(item);});
+      back();
+    } catch(e) {error.textContent=(e as Error).message;}
+  }),button('Отмена',back));
+  if(event) body.append(button('Удалить событие',()=>{
+    if(confirm('Удалить событие?')) {change(()=>{person.events=person.events!.filter(e=>e.id!==event.id);});back();}
+  }));
+}
+
+function timeline(id?:string) {
+  const body=showDialog('Хронология'), picker=personPicker('Человек',id);
+  picker.select.options[0]!.textContent='Всё дерево';
+  const person=project.people.find(p=>p.id===id);
+  picker.select.onchange=()=>timeline(picker.select.value || undefined);
+  const back=()=>timeline(id);
+  body.append(picker.root);
+  if(!viewing) body.append(button('Добавить событие',()=>{
+    if(person) return eventEditor(person,back);
+    const choose=personPicker('Участник события',selected);
+    const content=showDialog('Новое событие');
+    const next=button('Продолжить',()=>{const p=project.people.find(p=>p.id===choose.select.value);if(p)eventEditor(p,back);});
+    next.disabled=!choose.select.value; choose.select.onchange=()=>{next.disabled=!choose.select.value;};
+    content.append(choose.root,next,button('Назад',back));
+  }));
+  const entries=historyEntries(project,id?new Set([id]):undefined);
+  const list=document.createElement('div'); list.className='history-list'; body.append(list);
+  let index=0;
+  const more=button('Показать ещё',()=>{
+    for(const e of entries.slice(index,index+80)) {
+      const row=document.createElement('div');
+      const open=button('',()=>{ if(e.media) mediaViewer(e.media,back); else jumpToPerson(e.person!.id,true,true); });
+      const time=document.createElement('strong'); time.textContent=formatDate(e.date,false,project.calendar);
+      open.append(time,e.title);
+      if(!person && e.person) open.append(' — '+personLabel(e.person));
+      if(e.event?.description) {const text=document.createElement('small');text.textContent=e.event.description;open.append(text);}
+      row.append(open);
+      if(e.event && !viewing) row.append(button('Изменить',()=>eventEditor(e.person!,back,e.event)));
+      list.append(row);
+    }
+    index+=80; more.hidden=index>=entries.length;
+  });
+  body.append(more);more.click();
+  if(!entries.length) list.textContent='Пока нет событий с датами.';
+}
+
+$('timeline').onclick=()=>{if(commitQuick() && commitForm())timeline();};
+$('life-events').onclick=()=>{if(commitQuick() && commitForm())timeline(selected);};
+$('book').onclick=()=>{
+  if(commitQuick() && commitForm()) previewBook(showDialog('Семейная книга'),project,personPicker('Начать с',selected),
+    p=>displayName(p,project.view.settings,getSuffixes().get(p.id)) || personLabel(p),window.desktop.exportBook);
+};

@@ -1,6 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, basename } from 'node:path';
+import { writeFile } from 'node:fs/promises';
 import { mkdirSync, appendFileSync } from 'node:fs';
 import { loadProject, readOptional, saveProject } from './storage.js';
 import type { Place, Project, View } from './domain.js';
@@ -124,6 +125,16 @@ app.whenReady().then(async () => {
     } catch { /* Diagnostics cannot block normal exit. */ }
     finally { clearTimeout(timer); }
   }
+  ipcMain.handle('book:pdf', async event => {
+    if (event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame) return false;
+    const target = await dialog.showSaveDialog(window, { title:'Семейная книга', defaultPath:'Семейная книга.pdf',
+      filters:[{name:'PDF',extensions:['pdf']}] });
+    if (target.canceled || !target.filePath) return false;
+    if (!/\.pdf$/i.test(target.filePath)) throw Error('Требуется файл PDF');
+    const pdf = await window.webContents.printToPDF({ pageSize:'A4', preferCSSPageSize:true, printBackground:true });
+    await writeFile(target.filePath,pdf,{flag:'wx'});
+    return true;
+  });
   ipcMain.handle('map:credits', () => shell.openExternal('https://www.openstreetmap.org/copyright'));
   ipcMain.handle('map:google', async (_event, query: unknown) => {
     if (typeof query !== 'string' || !query.trim() || query.length > 240) return;

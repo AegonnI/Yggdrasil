@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 contextBridge.exposeInMainWorld('desktop', {
+  exportBook: () => ipcRenderer.invoke('book:pdf'),
   openMapCredits: () => ipcRenderer.invoke('map:credits'),
   openGoogleMaps: (query: string) => ipcRenderer.invoke('map:google', query),
   searchPlaces: (query: string, near?: {latitude:number; longitude:number}) => ipcRenderer.invoke('map:search', query, near),

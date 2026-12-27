@@ -20,7 +20,7 @@ export interface BiographyTab { id: string; title: string; text: string; authorI
 export interface Person {
   id: string; names: Record<string, string>; additionalNames?: string[]; lifeStatus: 'alive' | 'dead' | 'unknown';
   sex: 'male' | 'female' | 'other' | 'unknown'; suffixMode: 'auto' | 'manual';
-  birth?: PartialDate; death?: PartialDate; biography: string; biographyHistory?: string[]; biographyTabs?: BiographyTab[];
+  birth?: PartialDate; death?: PartialDate; biography: string; biographyHistory?: string[]; biographyTabs?: BiographyTab[]; events?: LifeEvent[];
   birthplace?: Place; residence?: Place; houseId?: string; portraitId?: string;
   speciesId?: string; raceId?: string; pet?: Pet;
 }
@@ -35,7 +35,8 @@ export const PERSON_FIELDS = {
 } as const;
 export interface Marriage { id: string; partnerIds: [string, string]; start?: PartialDate; end?: PartialDate }
 export interface PhotoMarker { personId: string; x: number; y: number; labelX?: number; labelY?: number }
-export interface Media { id: string; dataUrl: string; title: string; caption: string; personIds: string[]; markers?: PhotoMarker[]; kind: 'portrait' | 'work'; authorIds: string[] }
+export interface LifeEvent { id: string; title: string; date: PartialDate; description?: string }
+export interface Media { archive?: { date?: PartialDate; source?: string }; id: string; dataUrl: string; title: string; caption: string; personIds: string[]; markers?: PhotoMarker[]; kind: 'portrait' | 'work' | 'document'; authorIds: string[] }
 export interface House { id: string; name: string; color: string }
 export interface Position { x: number; y: number; pinned: boolean }
 export interface Settings { suffixScope?: 'house' | 'project' | 'visible'; suffixAfterFamily?: boolean; showAdded?: boolean; yearsOnly: boolean; showPatronymic: boolean; showAge: boolean; showSuffix: boolean; showMarriages?: boolean; experimentalDesign?: boolean }
@@ -150,7 +151,7 @@ export function setActiveOwner(pet: Pet, ownerId?: string): void {
   else delete pet.activeOwnerId;
 }
 export function isBlank(p: Person): boolean {
-  return !Object.values(p.names).some(s => s.trim()) && !p.additionalNames?.some(s => s.trim()) && !p.birth && !p.death && !p.biography.trim() && !p.biographyTabs?.length && p.lifeStatus === 'unknown' && p.sex === 'unknown';
+  return !Object.values(p.names).some(s => s.trim()) && !p.additionalNames?.some(s => s.trim()) && !p.birth && !p.death && !p.biography.trim() && !p.events?.length && !p.biographyTabs?.length && p.lifeStatus === 'unknown' && p.sex === 'unknown';
 }
 export function depthFirst(p: Project): string[] {
   const incoming = new Set(p.relationships.map(r => r.childId));

@@ -413,7 +413,7 @@ button.relative-card:hover { border-color:#ffda68 }
 .view-settings summary { position:relative; padding-right:40px; min-width:140px }
 .view-settings .field-settings { top:0; border:0; color:#dfbf59 }
 #preferences-panel .view-toggle { padding-bottom:12px; border-bottom:1px solid #554e3d; font-weight:600 }
-.viewing .inspector, .viewing .tools > :not(#gallery,#birth-map,#show-stats,#relatives-panel),
+.viewing .inspector, .viewing .tools > :not(#gallery,#book,#timeline,#birth-map,#show-stats,#relatives-panel),
 .viewing :is(#undo,#redo,#save,#save-as,#restore-local-portraits,#first-root,.quick-toggle),
 .viewing #preferences-panel label:has(#date-input-order,#show-added) { display:none !important }
 .viewing #empty p { display:none }
@@ -470,3 +470,34 @@ body[data-interface=horizontal] .tools #relatives-panel { flex:0 0 100%; max-hei
 body[data-interface=horizontal] .tools #relative-links button { width:auto; max-width:100%; margin-right:5px }
 
 .preferences-close { display:none }
+
+.history-tools { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:12px 0 }
+.history-tools select { width:auto; margin:0 }
+.history-tools label { margin:0 }
+.sibling-group { padding:16px 0; border-top:1px solid #494644 }
+.sibling-group button,.history-list button { white-space:normal; overflow-wrap:anywhere; text-align:left }
+.history-list > div { display:flex; align-items:center; gap:8px; padding:6px 0 }
+.history-list button:first-child { flex:1; min-width:0 }
+.history-list strong { display:inline-block; min-width:9em; margin-right:12px; color:#e7c982 }
+.history-list small { display:block; white-space:pre-wrap; margin-top:6px }
+.ancestor-fan { display:block; width:100%; height:58vh; margin-top:12px; touch-action:none; background:#1b1b1b }
+.ancestor-fan g[data-id] { cursor:pointer }
+.ancestor-fan :is(path,circle) { stroke:#212121; stroke-width:2; fill-opacity:.55 }
+.ancestor-fan text { fill:white; pointer-events:none; paint-order:stroke; stroke:#191919; stroke-width:3px }
+.ancestor-fan g:is(.picked,:focus,:hover) > :is(path,circle) { stroke:#f5d07f; stroke-width:4; fill-opacity:.85 }
+.book-pages { margin:20px auto; max-width:790px; padding:7%; background:#fffdf6; color:#282218; font:12pt/1.5 Georgia,serif; overflow-wrap:anywhere }
+.book-pages :is(h1,h2,h3) { color:#594122; line-height:1.2; break-after:avoid; font-family:Georgia,serif }
+.book-pages p { color:inherit; margin:.6em 0; white-space:pre-wrap; orphans:3; widows:3 }
+.book-pages .book-cover { min-height:48vh; display:grid; align-content:center; text-align:center }
+.book-pages section { break-before:page; margin:2em 0 }
+.book-pages figure { margin:1em 0; break-inside:avoid; text-align:center }
+.book-pages img { display:block; margin:auto; max-width:100%; max-height:175mm }
+.book-pages pre { white-space:pre-wrap }
+#print-book { display:none }
+@media print {
+  @page { size:A4; margin:20mm 18mm }
+  body:has(#print-book),html:has(#print-book) { display:block!important; height:auto!important; overflow:visible!important; background:white!important; margin:0!important; padding:0!important }
+  body:has(#print-book) > :not(#print-book),dialog::backdrop { display:none!important }
+  #print-book { display:block!important; max-width:none; padding:0; margin:0; background:white }
+  #print-book .book-cover { break-before:auto; break-after:page; min-height:215mm }
+}

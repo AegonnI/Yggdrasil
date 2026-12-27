@@ -45,6 +45,16 @@ export function validate(data: unknown, knownMedia?: ReadonlyMap<string, string>
         && (point.label === undefined || typeof point.label === 'string')
         && (point.precision === undefined || ['country', 'city', 'address', 'point'].includes(point.precision)), 'место на карте');
     }
+    if (p.events !== undefined) {
+      requireValue(Array.isArray(p.events), 'события');
+      const ids = new Set<string>();
+      for (const e of p.events) {
+        requireValue(object(e) && identifier(e.id) && !ids.has(e.id) && typeof e.title === 'string' && e.title.trim()
+          && (e.description === undefined || typeof e.description === 'string')
+          && validDate(e.date) && dateCalendarValid(e.date, data.calendar), 'событие');
+        ids.add(e.id);
+      }
+    }
     requireValue(p.biographyHistory === undefined || (Array.isArray(p.biographyHistory) && p.biographyHistory.every((v: unknown) => typeof v === 'string')), 'история биографии');
     requireValue(p.additionalNames === undefined || (Array.isArray(p.additionalNames) && p.additionalNames.every((x: unknown) => typeof x === 'string')), 'дополнительные имена');
     requireValue(p.houseId === undefined || houses.has(p.houseId), 'дом не существует');
@@ -74,7 +84,13 @@ export function validate(data: unknown, knownMedia?: ReadonlyMap<string, string>
   const mediaIds = new Set<string>();
   for (const m of data.media) {
     requireValue(object(m) && identifier(m.id) && !mediaIds.has(m.id), 'изображение'); mediaIds.add(m.id);
-    requireValue(typeof m.title === 'string' && typeof m.caption === 'string' && ['portrait', 'work'].includes(m.kind), 'описание изображения');
+    requireValue(typeof m.title === 'string' && typeof m.caption === 'string' && ['portrait', 'work', 'document'].includes(m.kind), 'описание изображения');
+    if (m.archive !== undefined) {
+      requireValue(object(m.archive), 'архив');
+      const { date, source } = m.archive;
+      requireValue(date === undefined || (validDate(date) && dateCalendarValid(date, data.calendar)), 'дата изображения');
+      requireValue(source === undefined || (typeof source === 'string' && /^https?:\/\//i.test(source) && URL.canParse(source)), 'ссылка на источник');
+    }
     requireValue(typeof m.dataUrl === 'string' && (knownMedia?.get(m.id) === m.dataUrl || /^data:(?:image\/[a-z0-9][a-z0-9.+_-]*|application\/octet-stream);base64,[A-Za-z0-9+/]+={0,2}(?![\s\S])/.test(m.dataUrl)), 'данные изображения');
     for (const ids of [m.personIds, m.authorIds]) requireValue(Array.isArray(ids) && new Set(ids).size === ids.length && ids.every(id => people.has(id)), 'люди на изображении');
     if (m.markers !== undefined) {

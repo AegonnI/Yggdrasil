@@ -92,7 +92,7 @@ export function installMobileTree() {
     activeButton = undefined;
   });
   const showTreeAfter = new Set(['undo', 'redo', 'root', 'child', 'create-primary-parent', 'ego-focus',
-    'manage-houses', 'gallery', 'show-stats', 'birth-map', 'house-lists']);
+    'manage-houses', 'gallery', 'timeline', 'book', 'show-stats', 'birth-map', 'house-lists']);
   dialog.addEventListener('click', event => {
     const action = event.target.closest('button');
     if (event.target === dialog || (dialog.dataset.panel === 'menu' && showTreeAfter.has(action?.id)) || action?.classList.contains('relative-jump')) dialog.close();

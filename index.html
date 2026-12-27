@@ -71,6 +71,7 @@
         <hr>
         <label id="quick-calendar-label">Календарь дат<select id="quick-calendar"></select></label>
         <label>Формат ввода даты<select id="date-input-order"><option value="ymd">ГГГГ-ММ-ДД</option><option value="dmy">ДД-ММ-ГГГГ</option></select></label>
+        <label class="check"><input type="checkbox" id="fan-mode"> Веер предков (эксперимент)</label>
         <label class="check"><input type="checkbox" id="experimental-dates"> Экспериментальные даты</label>
         <label id="estimate-spread-label" hidden>Разброс ± лет<input type="number" id="estimate-spread" value="10" min="1" max="50" step="1"></label>
       </div><button id="open">Открыть</button><button id="save-as">Сохранить как</button><button id="save" class="primary">Сохранить <kbd>Ctrl S</kbd></button></nav>
@@ -87,7 +88,7 @@
       <button id="ego-focus" class="wide" data-selection>Центр — выбранный человек</button>
       <small id="layout-hint">Дети расположены по старшинству слева направо.</small>
       
-      <button id="manage-houses" class="wide">Редактировать дома</button><button id="gallery" class="wide">Галерея</button><button id="show-stats" class="wide">Статистика дерева</button><button id="birth-map" class="wide">Карта</button>
+      <button id="manage-houses" class="wide">Редактировать дома</button><button id="gallery" class="wide">Галерея</button><button id="show-stats" class="wide">Статистика дерева</button><button id="timeline" class="wide">Хронология</button><button id="book" class="wide">Семейная книга</button><button id="birth-map" class="wide">Карта</button>
       <span class="keyboard-help-control"><button type="button" id="keyboard-help-button" class="info-button" aria-label="Справка по управлению деревом" aria-describedby="keyboard-help">i</button><div id="keyboard-help" class="help" popover="auto" role="tooltip"><strong>В глубину без лишних шагов</strong><p><kbd>Tab</kbd> несколько раз — создать детей, оставаясь на родителе. Shift+Tab — создать и перейти к ребёнку.</p><p><kbd>↓</kbd> к ребёнку · <kbd>↑</kbd> к родителю<br><kbd>←</kbd> <kbd>→</kbd> между детьми</p><p><kbd>F2</kbd> имя · <kbd>⇧ Enter</kbd> даты<br>Пустая карточка остаётся пустой.</p></div></span>
       <section id="relatives-panel" aria-label="Родственники выбранного человека" hidden>
         <div id="relative-links"></div>
@@ -158,7 +159,8 @@
           <button type="button" id="create-pet" class="wide">Добавить питомца</button>
         </details>
         <div class="person-actions">
-          <button data-person-field="media" type="button" id="person-gallery">Фотографии и работы</button>
+          <button type="button" id="life-events">События жизни</button>
+          <button data-person-field="media" type="button" id="person-gallery">Галерея</button>
           <textarea id="biography" hidden></textarea>
           <button data-person-field="biography" type="button" id="edit-biography" class="primary">Биография</button>
           <button type="button" id="delete-person">Удалить человека…</button>
@@ -209,7 +211,7 @@
     <div id="stats-histogram" class="bars"></div>
     <div id="name-columns"></div><output id="name-readout"></output>
   </div>
-  <footer><span id="message" role="status" aria-live="polite">Готово к новой истории</span><span>Локальный проект · 0.9.7</span></footer>
+  <footer><span id="message" role="status" aria-live="polite">Готово к новой истории</span><span>Локальный проект · 0.9.8</span></footer>
   <script type="module" src="dist/renderer.js"></script>
 <dialog id="tree-loading" aria-label="Загрузка дерева"><progress></progress> Загрузка дерева…</dialog>
 </body>

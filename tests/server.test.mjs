@@ -120,14 +120,19 @@ test('family server moderates access and revisions, preserves the exact photo, a
       edit(project);
       return (await ok(publicSite('/api/proposals',{cookie,data:{project,revision,pendingVersion}}))).json();
     }
+    const documentImage=(await ok(publicSite('/api/photos',{cookie:a,bytes:png}))).json();
+    const documentUrl='/api/media/'+documentImage.id+'/original';
+    const archive={date:{month:6,year:1920,approximate:true},source:'https://example.org/archive'};
     const firstFrame={shape:'rounded',x:.26,y:.75,zoom:2.35};
     const firstSubmission=await propose(a,p=>{
       p.people[0].biography='Семейная запись';
       p.media.push({ id:uploaded.id,title:'Оригинал',caption:'',kind:'portrait',personIds:[first],authorIds:[] });
+      p.media.push({id:documentImage.id,title:'Письмо',caption:'Текст',kind:'document',personIds:[second],authorIds:[],archive});
       p.people[0].portraitId=uploaded.id;
       p.view.portraits={ [first]:firstFrame };
       p.view.treeAnimations=true;
     });
+    assert.equal((await publicSite(documentUrl,{cookie:b})).code,404);
     await propose(b,p=>{ p.people[0].names.family='Лес'; });
     assert.equal((await ok(publicSite('/api/workspace',{cookie:b}))).json().project.people[0].biography,'');
     await ok(admin('/api/stop',{}));
@@ -140,6 +145,8 @@ test('family server moderates access and revisions, preserves the exact photo, a
     assert.equal(published.people[0].names.family,'Лес'); assert.equal(published.people[0].biography,'Семейная запись');
     assert.notEqual(published.view.treeAnimations,true);
     assert.deepEqual(published.view.portraits[first],firstFrame);
+    assert.deepEqual(published.media.find(m=>m.id===documentImage.id).archive,archive);
+    assert.deepEqual((await ok(publicSite(documentUrl,{cookie:b}))).bytes,png);
     const download=await ok(publicSite(original,{cookie:b}));
     assert.deepEqual(download.bytes,png); assert.match(download.headers['content-disposition'],/^attachment/);
 
@@ -276,8 +283,21 @@ test('family server moderates access and revisions, preserves the exact photo, a
         await phone.locator('#filter [data-filter="blood"]').click();
         assert.equal(await phone.locator('#filter [data-filter="blood"]').getAttribute('aria-pressed'),'true');
 
+        await phone.locator('#timeline').tap();
+        assert.equal(await phone.getByText('Добавить событие',{exact:true}).count(),0);
+        await phone.locator('#dialog-close').tap();
+        await phone.locator('#book').tap();
+        await phone.locator('.book-pages h1').waitFor();
+        await phone.locator('#dialog-close').tap();
         await phone.locator('#gallery').tap();
         assert.equal(await phone.locator('#dialog-body .person-picker').count(),0);
+        await phone.locator('.gallery-bar select').selectOption('document');
+        assert.equal(await phone.locator('.media-grid article').count(),1);
+        await phone.locator('.media-grid .image-button').first().tap();
+        await phone.getByText('Показать оригинал',{exact:true}).tap();
+        await phone.waitForFunction(()=>{const img=document.querySelector('.image-viewport img');return img?.src.startsWith('blob:') && img.naturalWidth>0;});
+        await phone.locator('#dialog-close').tap();
+        await phone.locator('.gallery-bar select').selectOption('');
         await phone.locator('#gallery-query').fill('анна');
         await phone.locator('.gallery-matches button').first().waitFor();
         await phone.screenshot({path:'artifacts/094-gallery.png'});
@@ -313,7 +333,7 @@ test('family server moderates access and revisions, preserves the exact photo, a
         await phone.close();
         await page.locator('#preferences').click(); await page.locator('#view-mode').check(); await page.locator('#preferences').click();
         assert.equal(await page.locator('.inspector').isVisible(),false);
-        assert.equal(await page.locator('.tools button:visible').count(),3);
+        assert.equal(await page.locator('.tools button:visible').count(),5);
         await page.locator('#canvas').focus();
         for(const key of ['n','F2','Enter','Tab']) await page.keyboard.press(key);
         assert.equal(await page.locator('#quick-editor').isVisible(),false);
@@ -357,6 +377,13 @@ test('family server moderates access and revisions, preserves the exact photo, a
         assert.equal(await archiveTab.getAttribute('aria-selected'),'true');
         assert.equal(await page.locator('#biography-tab-panel .markdown-preview').innerText(),'Запись из архива');
         await page.locator('#dialog-close').click();
+        await page.locator('#life-events').click();
+        await page.getByText('Добавить событие',{exact:true}).click();
+        await page.getByLabel('Событие',{exact:true}).fill('Переезд');
+        await page.locator('#dialog-body input[aria-label="Дата"]').fill('~1982');
+        await page.getByText('Сохранить событие',{exact:true}).click();
+        await page.locator('.history-list').filter({hasText:'Переезд'}).waitFor();
+        await page.locator('#dialog-close').click();
         await page.locator('#given').fill('Анна из браузера'); await page.locator('#given').press('Tab');
         assert.equal(await page.locator('#save').evaluate(button=>getComputedStyle(button).borderTopStyle),'solid');
         await page.locator('#save').click();
@@ -372,6 +399,7 @@ test('family server moderates access and revisions, preserves the exact photo, a
         await approvePending();
         await page.reload();
         await page.locator('#person-heading').filter({hasText:'Анна, следующая правка'}).waitFor();
+        assert.deepEqual((await ok(publicSite('/api/workspace',{cookie:a}))).json().project.people[0].events[0].date,{year:1982,approximate:true});
         const savedTab=(await ok(publicSite('/api/workspace',{cookie:a}))).json().project.people[0].biographyTabs[0];
         assert.deepEqual({ ...savedTab,id:undefined,history:undefined },
           { id:undefined,history:undefined,title:'Архивная запись',authorId:second,source:'Письмо',text:'Запись из архива' });
