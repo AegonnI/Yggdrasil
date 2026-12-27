@@ -53,12 +53,12 @@ body.family-mobile > main { display: flex; }
   gap: 8px;
   background: #232323;
 }
-.family-mobile .canvas-toolbar { grid-row: 1; border-bottom: 1px solid #38383e; }
+.family-mobile .canvas-toolbar { grid-row: 1; border-bottom: 1px solid #38383e; flex-wrap:wrap; }
 .family-mobile .canvas-bottom { grid-row: 3; border-top: 1px solid #38383e; }
 .family-mobile #tree-search { flex: 0 0 44px; }
 .family-mobile #tree-counts { flex: 0 0 auto; font-size: .82rem; }
-.family-mobile .filter-label { flex: 1; min-width: 0; max-width: 245px; margin-block: 0; font-size: 0; }
-.family-mobile .filter-label select { width: 100%; margin: 0; font-size: 16px; text-overflow: ellipsis; }
+.family-mobile .tree-filters { flex:0 0 100%; margin-left:0; }
+.family-mobile .tree-filters button { min-height:44px; }
 .family-mobile .canvas-bottom > div {
   flex: 1;
   justify-content: center;
@@ -170,7 +170,6 @@ body.family-mobile.viewing > main > .tools .wide { margin:0; padding:6px 3px; ju
 .family-mobile #card-biography { grid-area:1/1; font-weight:600; padding:8px 15px }
 .family-mobile #mobile-person { margin-left:auto; background:#dfbf59; color:#25221b; font-weight:600 }
 .family-mobile .canvas-bottom > div { gap:5px }
-.family-mobile .filter-label { gap:0 }
 .family-mobile #tree-counts { max-width:40%; line-height:1.3; font-size:11px; font-variant-numeric:tabular-nums }
 .family-mobile #tree-search { padding:8px; width:44px; height:44px }
 .family-mobile .stats-title { position:sticky; top:-14px; padding:12px 0; background:#242424; z-index:3 }
@@ -202,8 +201,6 @@ body.family-mobile.viewing > main > .tools { padding-bottom:calc(7px + env(safe-
 .family-mobile #tree-counts { max-width:32%; font-size:12px; overflow:hidden }
 .family-mobile #tree-counts span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
 .family-mobile .canvas-toolbar { gap:7px }
-.family-mobile .canvas-toolbar .filter-label { max-width:none }
-.family-mobile .canvas-toolbar .filter-label select { min-width:0 }
 .family-mobile #date-help-button { min-width:44px }
 .family-mobile .stats-panel button, .family-mobile .stats-panel .check { font-size:13px }
 .family-mobile #dialog-close, .family-mobile #close-stats { min-width:44px }

@@ -27,8 +27,9 @@ export function statistics(p: Project, group: AgeGroup = 'dead', estimates = fal
   let unnamed = 0, estimated = 0, experimental = 0, eligible = 0, blankDates = 0;
   const ages: number[] = [], ageRows = new Map<number, string[]>(), unnamedIds: string[] = [];
   for (const person of people) {
-    const biography = person.biography.trim();
-    if (biography) biographies.push({ person, length: Array.from(biography).length });
+    const length = [person.biography, ...(person.biographyTabs ?? []).map(tab=>tab.text)]
+      .reduce((sum,text)=>sum+Array.from(text.trim()).length,0);
+    if (length) biographies.push({ person, length });
     const birth = person.birth;
     if (birth?.year===undefined || birth.approximate || birth.range || birth.alternatives) missingGeneration++;
     else generations[cohorts.findIndex(([end]) => birth.year! <= end)]!.ids.push(person.id);
@@ -56,6 +57,36 @@ export function statistics(p: Project, group: AgeGroup = 'dead', estimates = fal
   for (const age of ages) histogram[Math.min(10, Math.floor(age / 10))]!.count++;
   return { missingGeneration, generations: generations.filter(row=>row.ids.length).map(row=>({...row,count:row.ids.length})), total: people.length, sexes, life, names: [...names.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ru')),
     biographies, ageRows: [...ageRows].sort((a, b) => a[0] - b[0]).map(([age, ids]) => ({ name: String(age), count: ids.length, ids })), unnamedIds, standardDeviation: variance === undefined ? undefined : Math.sqrt(variance), unnamed, blankDates, eligible, n, excluded: eligible - n, estimated, experimental, mean, median, variance, histogram };
+}
+
+/** Count unordered pairs with a direct shared parent. A common pair of parents is indexed twice. */
+export function siblingStatistics(project: Project, visible: ReadonlySet<string> = visiblePeople(project)) {
+  const parentsByChild = new Map<string, string[]>();
+  for (const { childId, parentId } of project.relationships) {
+    if (!visible.has(childId)) continue;
+    const parents = parentsByChild.get(childId) ?? [];
+    parents.push(parentId); parentsByChild.set(childId, parents);
+  }
+  const families = new Map<string, { incomplete: number; complete: number; others: Map<string, number> }>();
+  for (const parents of parentsByChild.values()) {
+    for (const [index, parentId] of parents.entries()) {
+      const family = families.get(parentId) ?? { incomplete:0, complete:0, others:new Map<string,number>() };
+      families.set(parentId, family);
+      const other = parents[1-index];
+      if (other === undefined) { family.incomplete++; continue; }
+      family.complete++;
+      family.others.set(other, (family.others.get(other) ?? 0)+1);
+    }
+  }
+  const pairs = (n: number) => n*(n-1)/2;
+  let sharedTwice=0, different=0, incomplete=0;
+  for (const family of families.values()) {
+    const shared = [...family.others.values()].reduce((sum,count)=>sum+pairs(count),0);
+    sharedTwice += shared;
+    different += pairs(family.complete) - shared;
+    incomplete += pairs(family.incomplete) + family.incomplete * family.complete;
+  }
+  return { same:sharedTwice/2, different, incomplete };
 }
 
 /** Each visible parent-child relationship contributes one observation, including later births. */

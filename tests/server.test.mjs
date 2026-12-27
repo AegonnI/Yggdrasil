@@ -268,14 +268,14 @@ test('family server moderates access and revisions, preserves the exact photo, a
         await phone.locator('#card-biography').tap();
         assert.equal(await phone.getByRole('button',{name:'Редактировать биографию'}).count(),0);
         await phone.locator('#dialog-close').tap();
-        await phone.locator('#filter').selectOption('blood');
-        assert.equal(await phone.locator('#filter').inputValue(),'blood');
+        await phone.locator('#filter [data-filter="blood"]').click();
+        assert.equal(await phone.locator('#filter [data-filter="blood"]').getAttribute('aria-pressed'),'true');
         await phone.locator('#tree-search').tap();
         await phone.locator('.person-result').filter({hasText:'Мария'}).first().tap();
-        assert.equal(await phone.locator('#filter').inputValue(),'previous');
-        await phone.locator('#filter').selectOption('blood');
-        assert.equal(await phone.locator('#filter').inputValue(),'blood');
-        assert.equal(await phone.locator('#refocus-filter').evaluate(option=>option.disabled && option.hidden),true);
+        assert.equal(await phone.locator('#filter [data-filter="blood"]').getAttribute('aria-pressed'),'true');
+        await phone.locator('#filter [data-filter="blood"]').click();
+        assert.equal(await phone.locator('#filter [data-filter="blood"]').getAttribute('aria-pressed'),'true');
+
         await phone.locator('#gallery').tap();
         assert.equal(await phone.locator('#dialog-body .person-picker').count(),0);
         await phone.locator('#gallery-query').fill('анна');
@@ -341,6 +341,22 @@ test('family server moderates access and revisions, preserves the exact photo, a
         await openCrop();
         assert.equal(await page.locator('#portrait-zoom').inputValue(),String(oldFrame.zoom));
         await page.locator('#dialog-close').click();
+        await page.locator('#edit-biography').click();
+        await page.getByRole('button',{name:'＋ Вкладка'}).click();
+        await page.getByLabel('Название вкладки').fill('Архивная запись');
+        await page.getByLabel('Источник',{exact:true}).fill('Письмо');
+        await page.getByLabel('Автор',{exact:true}).selectOption(second);
+        await page.getByRole('button',{name:'Создать вкладку'}).click();
+        await page.locator('#biography-sheet').fill('Запись из архива');
+        await page.getByRole('button',{name:'Готово',exact:true}).click();
+        const archiveTab=page.getByRole('tab',{name:'Архивная запись'});
+        assert.ok(await archiveTab.evaluate(button=>button.style.getPropertyValue('--tab-color')));
+        await archiveTab.press('ArrowLeft');
+        assert.equal(await page.getByRole('tab',{name:'Основная'}).getAttribute('aria-selected'),'true');
+        await page.getByRole('tab',{name:'Основная'}).press('ArrowRight');
+        assert.equal(await archiveTab.getAttribute('aria-selected'),'true');
+        assert.equal(await page.locator('#biography-tab-panel .markdown-preview').innerText(),'Запись из архива');
+        await page.locator('#dialog-close').click();
         await page.locator('#given').fill('Анна из браузера'); await page.locator('#given').press('Tab');
         assert.equal(await page.locator('#save').evaluate(button=>getComputedStyle(button).borderTopStyle),'solid');
         await page.locator('#save').click();
@@ -356,6 +372,9 @@ test('family server moderates access and revisions, preserves the exact photo, a
         await approvePending();
         await page.reload();
         await page.locator('#person-heading').filter({hasText:'Анна, следующая правка'}).waitFor();
+        const savedTab=(await ok(publicSite('/api/workspace',{cookie:a}))).json().project.people[0].biographyTabs[0];
+        assert.deepEqual({ ...savedTab,id:undefined,history:undefined },
+          { id:undefined,history:undefined,title:'Архивная запись',authorId:second,source:'Письмо',text:'Запись из архива' });
         await page.locator('#species-details summary').click();
         await page.locator('#create-pet').click();
         await page.locator('#given').fill('Барсик'); await page.locator('#given').press('Tab');
@@ -365,7 +384,7 @@ test('family server moderates access and revisions, preserves the exact photo, a
         await page.getByLabel('Добавить прошлого владельца',{exact:true}).selectOption(second);
         await page.getByRole('button',{name:'Добавить в список',exact:true}).click();
         await page.getByRole('button',{name:'Сохранить',exact:true}).click();
-        await page.locator('#filter').selectOption('pets');
+        await page.locator('#filter [data-filter="pets"]').click();
         assert.equal(await page.locator('#count').innerText(),'2 чел. · 2 на холсте');
         assert.equal(await page.locator('#pet-count').innerText(),'Питомцы: 1 · 1 на холсте');
         await page.locator('#show-stats').click();

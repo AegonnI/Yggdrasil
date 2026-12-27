@@ -99,15 +99,10 @@ export function installMobileTree() {
   });
   document.getElementById('house-filter').addEventListener('change', () => { if (dialog.open) dialog.close(); });
 
-  const shortFilters={ancestors:'Предки',descendants:'Потомки',blood:'Кровные',family:'Семья',pets:'С питомцами'};
   function updateLayout() {
     const compact = mobileViewport.matches;
     if (!compact && dialog.open) dialog.close();
     document.body.classList.toggle('family-mobile', compact);
-    for (const option of document.getElementById('filter').options) {
-      if (compact && shortFilters[option.value]) option.label=shortFilters[option.value];
-      else option.removeAttribute('label');
-    }
     menu.hidden = !compact;
     syncMode();
     canvas.setAttribute('aria-label', compact ? 'Семейное дерево. Сдвиг одним пальцем, масштаб двумя, касание выбирает человека.' : canvasLabel);

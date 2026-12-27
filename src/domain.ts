@@ -16,10 +16,11 @@ export interface Place { latitude: number; longitude: number; label?: string; pr
 export interface Species { id: string; name: string }
 export interface Race { id: string; name: string; speciesId: string }
 export interface Pet { activeOwnerId?: string; previousOwnerIds: string[] }
+export interface BiographyTab { id: string; title: string; text: string; authorId?: string; source?: string; history?: string[] }
 export interface Person {
   id: string; names: Record<string, string>; additionalNames?: string[]; lifeStatus: 'alive' | 'dead' | 'unknown';
   sex: 'male' | 'female' | 'other' | 'unknown'; suffixMode: 'auto' | 'manual';
-  birth?: PartialDate; death?: PartialDate; biography: string; biographyHistory?: string[];
+  birth?: PartialDate; death?: PartialDate; biography: string; biographyHistory?: string[]; biographyTabs?: BiographyTab[];
   birthplace?: Place; residence?: Place; houseId?: string; portraitId?: string;
   speciesId?: string; raceId?: string; pet?: Pet;
 }
@@ -149,7 +150,7 @@ export function setActiveOwner(pet: Pet, ownerId?: string): void {
   else delete pet.activeOwnerId;
 }
 export function isBlank(p: Person): boolean {
-  return !Object.values(p.names).some(s => s.trim()) && !p.additionalNames?.some(s => s.trim()) && !p.birth && !p.death && !p.biography.trim() && p.lifeStatus === 'unknown' && p.sex === 'unknown';
+  return !Object.values(p.names).some(s => s.trim()) && !p.additionalNames?.some(s => s.trim()) && !p.birth && !p.death && !p.biography.trim() && !p.biographyTabs?.length && p.lifeStatus === 'unknown' && p.sex === 'unknown';
 }
 export function depthFirst(p: Project): string[] {
   const incoming = new Set(p.relationships.map(r => r.childId));
@@ -276,6 +277,9 @@ export function assignSecondaryParent(p: Project, childId: string, secondaryId?:
 
 export function deletePerson(p: Project, id: string): void {
   p.people = p.people.filter(x => x.id !== id);
+  for (const person of p.people) for (const tab of person.biographyTabs ?? []) {
+    if (tab.authorId === id) delete tab.authorId;
+  }
   for (const person of p.people) if (person.pet) {
     if (person.pet.activeOwnerId === id) delete person.pet.activeOwnerId;
     person.pet.previousOwnerIds = person.pet.previousOwnerIds.filter(ownerId => ownerId !== id);

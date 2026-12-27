@@ -25,7 +25,7 @@ async function select(id) { const tree = await save(), n = tree.view.nodes[id], 
 try {
   await page.locator('#open').click(); await page.locator('#open-other').click(); await page.waitForFunction(() => document.querySelector('#count').textContent.startsWith('269 '));
   await page.locator('#house-filter').selectOption('h'); await select(child);
-  await page.locator('#filter').selectOption('ancestors'); await page.locator('#house-filter').selectOption('');
+  await page.locator('#filter [data-filter="ancestors"]').click(); await page.locator('#house-filter').selectOption('');
   const before = await save(), beforePoint = before.view.nodes[child];
   await page.locator('#parents-details summary').click(); await page.locator('#change-secondary').click(); await page.locator('#parent-search').fill('Филипп'); await page.locator('#parent-sex').selectOption('male');
   assert.equal(await page.locator('#mother option').count(), 2);
@@ -33,7 +33,7 @@ try {
   assert.equal(tree.relationships.find(r => r.role === 'secondary').parentId, secondary);
   assert.equal(tree.view.camera.zoom, before.view.camera.zoom); assert.notEqual(tree.view.nodes[child].x, beforePoint.x);
   for (const axis of ['x', 'y']) assert.ok(Math.abs(tree.view.nodes[child][axis] * tree.view.camera.zoom + tree.view.camera[axis] - (beforePoint[axis] * before.view.camera.zoom + before.view.camera[axis])) < 0.01);
-  await page.locator('#house-filter').selectOption('h'); await page.locator('#filter').selectOption('all');
+  await page.locator('#house-filter').selectOption('h'); await page.locator('#filter [data-filter="all"]').click();
   await page.locator('#birth').fill('12.05'); await page.locator('#death').fill('1955 | 1956'); await page.locator('#death').press('Tab'); tree = await save();
   assert.deepEqual(tree.people.find(x => x.id === child).birth, { month: 5, day: 12 }); assert.equal(tree.people.find(x => x.id === child).death.alternatives.length, 2);
   await page.locator('#person-form details').first().locator('summary').click();

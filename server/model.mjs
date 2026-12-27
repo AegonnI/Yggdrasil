@@ -6,7 +6,7 @@ export const previewUrl = id => `/api/media/${encodeURIComponent(id)}/preview`;
 const collections = ['people', 'houses', 'relationships', 'descentLinks', 'marriages', 'media', 'species', 'races'];
 const classificationFields = ['speciesId','raceId','pet'];
 const mutableFields = {
-  people: ['names','additionalNames','lifeStatus','sex','suffixMode','birth','death','biography','biographyHistory','birthplace','residence','houseId','portraitId',...classificationFields],
+  people: ['names','additionalNames','lifeStatus','sex','suffixMode','birth','death','biography','biographyHistory','biographyTabs','birthplace','residence','houseId','portraitId',...classificationFields],
   houses: ['name','color'], relationships: ['kind','parentId','childId','order','role'],
   descentLinks: ['ancestorId','descendantId'], marriages: ['partnerIds','start','end'],
   media: ['title','caption','kind','personIds','authorIds','markers'],
@@ -46,6 +46,7 @@ export function browserDraft(input, base) {
       const record = { ...originals.get(item.id), id:item.id };
       for (const field of mutableFields[key]) {
         if (olderBrowser && key==='people' && classificationFields.includes(field)) continue;
+        if (field==='biographyTabs' && !Object.hasOwn(item,field)) continue;
         delete record[field];
         if (Object.hasOwn(item,field)) record[field]=item[field];
       }
@@ -53,6 +54,9 @@ export function browserDraft(input, base) {
       return record;
     });
   }
+  const people = new Set(result.people.map(person=>person.id));
+  const removed = new Set(base.people.filter(person=>!people.has(person.id)).map(person=>person.id));
+  removeMissingAuthors(result, id=>removed.has(id));
   result.view.portraits = input.view?.portraits === undefined ? inheritPortraits(base,result.people) : input.view.portraits;
   return result;
 }
@@ -104,6 +108,8 @@ export function mergeProject(base, draft, current, changes) {
     merged[key]=[...live.values()];
   }
   pruneView(merged);
+  const remaining = new Set(merged.people.map(person=>person.id));
+  removeMissingAuthors(merged, id=>!remaining.has(id));
   const before = base.view.portraits ?? {}, after = proposalPortraits(draft,base), live = current.view.portraits ?? {};
   const ids = new Set([...Object.keys(before),...Object.keys(after),...Object.keys(live)]);
   if (!ids.size) return merged;
@@ -117,6 +123,18 @@ export function mergeProject(base, draft, current, changes) {
     return selection?.frame && selection.photo === person?.portraitId ? [[id,selection.frame]] : [];
   }));
   return merged;
+}
+
+function removeMissingAuthors(project, missing) {
+  project.people = project.people.map(person => {
+    const tabs = person.biographyTabs;
+    if (!Array.isArray(tabs) || !tabs.some(tab=>tab?.authorId && missing(tab.authorId))) return person;
+    return { ...person, biographyTabs:tabs.map(tab => {
+      if (!tab?.authorId || !missing(tab.authorId)) return tab;
+      const { authorId, ...entry } = tab;
+      return entry;
+    }) };
+  });
 }
 
 export function pruneView(project) {

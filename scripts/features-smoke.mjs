@@ -56,9 +56,9 @@ try {
   await page.locator('#house-filter').selectOption(house); assert.match(await page.locator('#stats-scope').textContent(), /4 чел/);
   await capture('statistics-dark.png');
   await page.locator('#close-stats').click(); await select(root);
-  await page.locator('#filter').selectOption('descendants'); p = await save(); assert.equal(p.view.focusId, root);
+  await page.locator('#filter [data-filter="descendants"]').click(); p = await save(); assert.equal(p.view.focusId, root);
   await page.locator('#show-stats').click(); assert.match(await page.locator('#stats-scope').textContent(), /4 чел/); await page.locator('#close-stats').click();
-  await page.locator('#house-filter').selectOption(''); await page.locator('#filter').selectOption('all');
+  await page.locator('#house-filter').selectOption(''); await page.locator('#filter [data-filter="all"]').click();
   await select(blank); await page.keyboard.press('F2'); await page.locator('#quick-name').fill('Некто');
   await page.locator('#quick-dates').fill('29.02.1900'); await page.locator('#quick-apply').click();
   assert.equal(await page.locator('#quick-editor').isVisible(), true); assert.match(await page.locator('#message').textContent(), /даты не существует/);

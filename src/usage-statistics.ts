@@ -24,6 +24,7 @@ export function installUsageStatistics(send: (batch: UsageBatch) => Promise<bool
     const selector = event.type === 'change' ? 'input,select' : 'button,summary';
     const target = event.target.closest(selector);
     if (!target || (target instanceof HTMLElement && target.id.startsWith('usage-'))) return;
+    if (target.matches('#filter button[data-filter]')) { count('filter'); return; }
     if (actionSet.has(target.id)) { count(target.id as Action); return; }
     const area = target.closest('#preferences-panel,#relatives-panel,.inspector,#editor-dialog,#stats-panel,.tools');
     if (!area) return;

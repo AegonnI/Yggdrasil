@@ -10,7 +10,7 @@ import { MAX_PORTRAIT_ZOOM, drawPortrait, defaultPortraitFrame, cropRectangle } 
 import { datesReversed, formatDate } from './dates.js';
 import { activeCalendar, baseYear, contextEra, dateCalendarValid, datePoints, eraAtYear, eraEnd, localYear, rememberDateEra, validateCalendars, type DateContext } from './calendars.js';
 import { markdown } from './markdown.js';
-import { PERSON_FIELDS, addDescentLink, reverseDescentLink, lineageAncestors, createPrimaryParent, assignPrimaryParent, setPortrait, setActiveOwner, type PortraitFrame, type Media, addPerson, deletePerson, deleteHouse, assignSecondaryParent, possibleSecondaryParents, secondaryParent, children, depthFirst, isBlank, newProject, parent, visiblePeople, type Person, type Place, type Project } from './domain.js';
+import { PERSON_FIELDS, addDescentLink, reverseDescentLink, lineageAncestors, createPrimaryParent, assignPrimaryParent, setPortrait, setActiveOwner, type BiographyTab, type PortraitFrame, type Media, addPerson, deletePerson, deleteHouse, assignSecondaryParent, possibleSecondaryParents, secondaryParent, children, depthFirst, isBlank, newProject, parent, visiblePeople, type Person, type Place, type Project } from './domain.js';
 import { applyLayout, autoLayout, layoutNewPrimaryParent, type LayoutProject } from './layout.js';
 import { cardLines, cardStyle, formatEstimatedDate, age, dateInput, displayName, parseDate } from './presentation.js';
 import { TreeCanvas } from './canvas.js';
@@ -19,7 +19,7 @@ import { installUsageStatistics } from './usage-statistics.js';
 import { keyIntent, type Intent } from './interaction.js';
 import { automaticSuffixes } from './naming.js';
 import { applyQuickEntry } from './quick-entry.js';
-import { familyCompleteness, parentAgeDensity, statistics, statisticsSelection, type AgeGroup } from './statistics.js';
+import { familyCompleteness, parentAgeDensity, siblingStatistics, statistics, statisticsSelection, type AgeGroup } from './statistics.js';
 import { chronologyDate, eventDensity, eventHistogram, calendarStatistics, type CalendarMode, type CalendarBins } from './calendar-statistics.js';
 import { cloneProject, snapshot, type Snapshot } from './snapshot.js';
 import type { View, ProjectCalendar, House } from './domain.js';
@@ -277,16 +277,13 @@ function refreshSelectionControls(): void {
   parentButton.disabled = !selected || hasPrimary;
   parentButton.title = hasPrimary ? 'Основной родитель уже есть. Выберите его (↑), чтобы добавить предка выше.' : 'Создать пустого родителя над выбранным человеком. Дом копируется как редактируемое значение.';
 }
-function refreshFilterSelection(hasPerson = !!current()): void {
-  const control = $<HTMLSelectElement>('filter'), { filter, focusId } = project.view;
-  const refocus = $<HTMLOptionElement>('refocus-filter');
-  const previous = $<HTMLOptionElement>('previous-filter');
-  const canRefocus = hasPerson && filter !== 'all' && filter !== 'pets' && focusId !== selected;
-  refocus.hidden = refocus.disabled = !canRefocus;
-  previous.hidden = !canRefocus;
-  const label = Array.from(control.options).find(option => option.value === filter)?.textContent;
-  previous.textContent = canRefocus ? `Текущий · ${label}` : '';
-  control.value = canRefocus ? previous.value : filter;
+const filterButtons = Array.from($('filter').querySelectorAll<HTMLButtonElement>('button[data-filter]'));
+function refreshFilterSelection(hasPerson: boolean): void {
+  for (const control of filterButtons) {
+    const filter = control.dataset.filter;
+    control.disabled = !hasPerson && filter !== 'all' && filter !== 'pets';
+    control.setAttribute('aria-pressed', String(project.view.filter === filter));
+  }
 }
 const motionFields = [['tree-animations','animateGrowth'], ['tree-float','animateFloat'], ['tree-attraction','animateAttraction'], ['tree-lightning','animateLightning']] as const;
 function refresh(panel = true): void {
@@ -823,7 +820,7 @@ function renderStatistics(): void {
   const s = statistics(project, $<HTMLSelectElement>('stats-age-group').value as AgeGroup, input('stats-estimates').checked, new Date(), experimentalDates(), visible);
   const houseList = project.view.houseFilter;
   const house = houseList ? (houseList.mode === 'include' ? 'Показаны' : 'Скрыты') + ': ' + (houseList.ids.map(id => project.houses.find(h => h.id === id)?.name ?? 'Без дома').join(', ') || 'пустой список') : project.houses.find(h => h.id === project.view.houseId)?.name;
-  const filter = $<HTMLSelectElement>('filter').selectedOptions[0]?.textContent ?? '';
+  const filter = filterButtons.find(button=>button.dataset.filter===project.view.filter)?.title ?? '';
   $('stats-scope').textContent = `${filter}${house ? ' · Дом «' + house + '»' : ' · Все дома'} · ${s.total} чел. Масштаб и перемещение по дереву не влияют на выборку.`;
   const values = $('stats-values'); values.replaceChildren();
   for (const [label, value] of [['Среднее, лет', s.mean], ['Медиана, лет', s.median], ['Стандартное отклонение, лет', s.standardDeviation]] as const) {
@@ -847,6 +844,12 @@ function renderStatistics(): void {
   const rows = groups.map(([key,name]) => ({key,name,count:s.sexes[key],
     ids:project.people.filter(p=>visible.has(p.id) && p.sex===key).map(p=>p.id)}));
   bars('stats-sex',rows);
+  const siblings = siblingStatistics(project, visible);
+  bars('stats-siblings', [
+    { name:'Оба родителя общие', count:siblings.same },
+    { name:'Другой родитель различается', count:siblings.different },
+    { name:'Другой родитель не указан у одного или обоих', count:siblings.incomplete },
+  ]);
   const choice=$<HTMLSelectElement>('sex-choice'), old=choice.value;
   choice.replaceChildren(...rows.map(row=>new Option(row.name+' · '+row.count,row.key)));
   choice.value=rows.find(row=>row.key===old && row.count)?.key ?? rows.find(row=>row.count)?.key ?? 'unknown';
@@ -929,13 +932,13 @@ $('layout-mode').addEventListener('change', () => {
 $('ego-focus').addEventListener('click', () => { if (selected && commitQuick() && commitForm()) changeLayout(view => { view.egoId = selected; }); });
 $('save').addEventListener('click', () => void save()); $('save-as').addEventListener('click', () => void save(true)); $('open').addEventListener('click', () => void showOpenProjects());
 $('zoom-in').addEventListener('click', () => tree.zoom(1.2)); $('zoom-out').addEventListener('click', () => tree.zoom(1 / 1.2));
-$('filter').addEventListener('change', () => {
-  const value = $<HTMLSelectElement>('filter').value;
-  if (value === 'previous') return;
-  const filter = value==='refocus' ? project.view.filter : value as Project['view']['filter'];
-  if (!commitQuick() || !commitForm()) { refreshFilterSelection(); return; }
-  changeLayout(view => { delete view.addedUnderFilter; view.filter = filter; view.focusId = filter === 'pets' ? undefined : selected; });
-});
+for (const control of filterButtons) control.onclick = () => {
+  const filter = control.dataset.filter as View['filter'];
+  const focusId = filter === 'all' || filter === 'pets' ? undefined : selected;
+  if (!commitQuick() || !commitForm()) return;
+  if (project.view.filter === filter && project.view.focusId === focusId && !project.view.addedUnderFilter?.length) return;
+  changeLayout(view => { delete view.addedUnderFilter; view.filter = filter; view.focusId = focusId; });
+};
 input('show-pets').onchange = () => {
   if (!commitQuick() || !commitForm()) { input('show-pets').checked=project.view.showPets !== false; return; }
   const show = input('show-pets').checked;
@@ -1074,7 +1077,7 @@ void window.desktop.initial().then(result => {
   dirty = result.migrated; revision++; window.desktop.dirty(dirty);
   $('project-name').textContent = result.name;
   $('save-state').textContent = dirty ? 'Дерево восстановлено — сохраните проект' : 'Проект открыт';
-  message(window.desktop.mobileTree ? 'Касание выбирает человека. Два пальца меняют масштаб.' : 'Дерево восстановлено. Неприменённые черновики и история отмены после сбоя недоступны.');
+  message(window.desktop.mobileTree ? '' : 'Дерево восстановлено. Неприменённые черновики и история отмены после сбоя недоступны.');
   refresh();
   if (result.focusPerson && selected) tree.focus(selected, 1);
   canvasElement.focus();
@@ -1424,46 +1427,137 @@ function openBirthMap(person?: Person, back?: () => void): void {
     if (point) record[mode] = p[mode] = point; else { delete record[mode]; delete p[mode]; }
   }), p => biography(p), (p, query) => matchesPerson(p, normalizePersonQuery(query)), p => rememberPerson(p.id));
 }
-function biography(p: Person, editing = false): void {
+function biographyTabForm(p: Person, back: () => void, tab?: BiographyTab): void {
+  const body = showDialog(tab ? 'Настройки вкладки биографии' : 'Новая вкладка биографии');
+  viewerBack = back;
+  const form = document.createElement('form'); form.className = 'biography-tab-form';
+  const title = document.createElement('input'); title.maxLength=120; title.value=tab?.title ?? '';
+  const titleLabel = document.createElement('label'); titleLabel.append('Название вкладки', title);
+  const source = document.createElement('input'); source.maxLength=240; source.value=tab?.source ?? '';
+  const sourceLabel = document.createElement('label'); sourceLabel.append('Источник', source);
+  source.placeholder='Например, архивный документ';
+  const author = personPicker('Автор', tab?.authorId);
+  const save = document.createElement('button'); save.type='submit'; save.className='primary';
+  save.textContent=tab ? 'Сохранить вкладку' : 'Создать вкладку';
+  const actions=document.createElement('div'); actions.className='biography-actions';
+  actions.append(save,button('Отмена',back));
+  if (tab) actions.append(button('Удалить вкладку', () => {
+    if (!confirm(`Удалить вкладку «${tab.title}» вместе с её текстом?`)) return;
+    change(() => { p.biographyTabs=p.biographyTabs!.filter(entry=>entry.id!==tab.id); });
+    biography(p);
+  }));
+  form.append(titleLabel,sourceLabel,author.root,actions); body.append(form);
+  form.onsubmit = event => {
+    event.preventDefault();
+    const writer=project.people.find(person=>person.id===author.select.value);
+    const reference=source.value.trim();
+    const name=title.value.trim() || (writer ? personLabel(writer) : reference).slice(0,120).trim();
+    if (!name) { title.setCustomValidity('Введите название, выберите автора или укажите источник.'); title.reportValidity(); return; }
+    const entry: BiographyTab = tab ?? { id:crypto.randomUUID(),title:name,text:'' };
+    change(() => {
+      entry.title=name;
+      if (reference) entry.source=reference; else delete entry.source;
+      if (writer) entry.authorId=writer.id; else delete entry.authorId;
+      if (!tab) (p.biographyTabs ??= []).push(entry);
+    });
+    biography(p,true,entry.id);
+  };
+  form.addEventListener('input', () => title.setCustomValidity(''));
+  form.addEventListener('change', () => title.setCustomValidity(''));
+  title.focus();
+}
+function biography(p: Person, editing = false, tabId?: string, focusTab = false): void {
   rememberPerson(p.id);
+  const tabs = p.biographyTabs ?? [];
+  const active = tabs.find(tab=>tab.id===tabId);
+  const textValue = () => active?.text ?? p.biography;
+  const history = () => active ? active.history : p.biographyHistory;
+  const updateText = (value: string) => {
+    if (active) active.text=value;
+    else {
+      p.biography=value;
+      if (p.id===selected) $<HTMLTextAreaElement>('biography').value=value;
+    }
+  };
   const guess=experimentalDates()?.get(p.id);
   const birth=guess?.birth?formatEstimatedDate(guess.birth,project.calendar):formatDate(p.birth,!p.death,project.calendar);
   const death=guess?.death?formatEstimatedDate(guess.death,project.calendar):formatDate(p.death,false,project.calendar);
   const years = age(withEstimatedDates(p,guess), new Date(), project.calendar);
   const heading = ['Биография', displayName(p, project.view.settings, getSuffixes().get(p.id)),
     [[birth, death].filter(Boolean).join(' – '), years && '(' + years + ')'].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
-  const body = showDialog(heading), back = () => biography(p);
+  const body = showDialog(heading), back = () => biography(p,false,active?.id);
   const rollback = iconButton('↶', 'Вернуть предыдущую версию биографии', () => {
-    if (!p.biographyHistory?.length) return;
-    change(() => { p.biography = p.biographyHistory!.pop()!; }); biography(p, editing);
+    const revisions=history(); if (!revisions?.length) return;
+    change(() => updateText(revisions.pop()!)); biography(p,editing,active?.id);
   });
-  rollback.disabled = !p.biographyHistory?.length;
-  if (!viewing) body.append(editing ? button('Готово', back) : iconButton('✎', 'Редактировать биографию', () => biography(p, true)), iconButton('🗺', 'Места человека на карте', () => openBirthMap(p, back)), rollback);
+  rollback.disabled = !history()?.length;
+  if (!viewing) {
+    const actions = document.createElement('div'); actions.className='biography-actions';
+    actions.append(editing ? button('Готово', back) : iconButton('✎', 'Редактировать биографию', () => biography(p,true,active?.id)),
+      iconButton('🗺', 'Места человека на карте', () => openBirthMap(p, back)),rollback);
+    if (editing && active) actions.append(button('Настройки вкладки',()=>biographyTabForm(p,()=>biography(p,true,active.id),active)));
+    body.append(actions);
+  }
+  const tabRow=document.createElement('div'); tabRow.className='biography-tab-row';
+  const tabList=document.createElement('div'); tabList.className='biography-tabs';
+  tabList.setAttribute('role','tablist'); tabList.setAttribute('aria-label','Разделы биографии');
+  const panel=document.createElement('div'); panel.id='biography-tab-panel'; panel.setAttribute('role','tabpanel');
+  const items = [undefined,...tabs];
+  items.forEach((tab,index)=>{
+    const control=button(tab?.title ?? 'Основная',()=>biography(p,editing,tab?.id,true));
+    const selectedTab=tab===active;
+    control.id=`biography-tab-${index}`; control.tabIndex=selectedTab ? 0 : -1;
+    control.setAttribute('role','tab'); control.setAttribute('aria-selected',String(selectedTab)); control.setAttribute('aria-controls',panel.id);
+    if (selectedTab) panel.setAttribute('aria-labelledby',control.id);
+    const author=tab?.authorId ? project.people.find(person=>person.id===tab.authorId) : undefined;
+    if (author) {
+      const { stroke }=cardStyle(author,project);
+      control.style.setProperty('--tab-color',stroke);
+      control.title='Автор · '+personLabel(author);
+    }
+    control.onkeydown=event=>{
+      const next = event.key==='ArrowRight' ? (index+1)%items.length : event.key==='ArrowLeft' ? (index+items.length-1)%items.length
+        : event.key==='Home' ? 0 : event.key==='End' ? items.length-1 : undefined;
+      if (next===undefined) return;
+      event.preventDefault(); biography(p,editing,items[next]?.id,true);
+    };
+    tabList.append(control);
+  });
+  tabRow.append(tabList);
+  if (!viewing) tabRow.append(button('＋ Вкладка',()=>biographyTabForm(p,back)));
+  body.append(tabRow,panel);
+  if (active?.source) {
+    const source=document.createElement('small'); source.className='biography-source';
+    source.textContent='Источник · '+active.source; panel.append(source);
+  }
+  const restoreFocus = () => tabList.querySelector<HTMLButtonElement>('[aria-selected=true]')?.focus();
   if (editing) {
-    const text = document.createElement('textarea'); text.id = 'biography-sheet'; text.value = p.biography;
+    const text = document.createElement('textarea'); text.id = 'biography-sheet'; text.value = textValue();
     text.setAttribute('aria-label', 'Биография');
     let lastInput = 0;
     const record = () => {
-      if (text.value === p.biography) return;
+      if (text.value === textValue()) return;
       if (!lastInput || Date.now() - lastInput > 1200) {
-        checkpoint(); (p.biographyHistory ??= []).push(p.biography);
-        if (p.biographyHistory.length > 60) p.biographyHistory.shift();
+        checkpointPerson(p);
+        const revisions=active ? (active.history ??= []) : (p.biographyHistory ??= []);
+        revisions.push(textValue());
+        if (revisions.length > 60) revisions.shift();
       }
-      lastInput = Date.now(); p.biography = text.value; $<HTMLTextAreaElement>('biography').value = text.value;
+      lastInput = Date.now(); updateText(text.value);
       rollback.disabled = false; markDirty();
     };
     text.oninput = record;
     const media = document.createElement('select'); media.setAttribute('aria-label', 'Изображение для биографии');
     for (const m of project.media) media.add(new Option(m.title, m.id));
-    body.append(text);
-    if (media.length) body.append(media, button('Вставить изображение', () => {
+    panel.append(text);
+    if (media.length) panel.append(media, button('Вставить изображение', () => {
       text.setRangeText('![[media:' + media.value + ']]', text.selectionStart, text.selectionEnd, 'end'); lastInput = 0; record(); text.focus();
     }));
-    text.focus(); return;
+    if (focusTab) restoreFocus(); else text.focus(); return;
   }
   const preview = document.createElement('section'); preview.className = 'markdown-preview';
-  preview.innerHTML = markdown(p.biography);
-  if (viewing && !p.biography.trim()) preview.textContent = 'Биография пока не заполнена.';
+  preview.innerHTML = markdown(textValue());
+  if (viewing && !textValue().trim()) preview.textContent = 'Биография пока не заполнена.';
   for (const embed of Array.from(preview.querySelectorAll<HTMLElement>('[data-embed]'))) {
     const ref = embed.dataset.embed!;
     const matches = project.media.filter(m => ref.startsWith('media:') ? m.id === ref.slice(6) : m.title === ref);
@@ -1472,7 +1566,9 @@ function biography(p: Person, editing = false): void {
     if (!sequence.includes(matches[0]!)) sequence.unshift(matches[0]!);
     embed.append(imageButton(matches[0]!, back, sequence));
   }
-  body.append(preview);
+  panel.append(preview);
+  if (focusTab) restoreFocus();
+  if (active) return;
   for (const [kind, label] of [['portrait', 'Изображения человека'], ['work', 'Работы']] as const) {
     if (viewing && !galleryMedia(p.id,kind).length) continue;
     const heading = document.createElement('h3'), grid = document.createElement('div'); heading.textContent = label;
@@ -1487,7 +1583,7 @@ $('delete-person').onclick = () => {
 };
 $('manage-houses').onclick = () => { if (commitQuick() && commitForm()) renderHouseEditor(); };
 function renderHouseEditor(): void {
-  const body = showDialog('Дома · название и цвет');
+  const body = showDialog('Дома');
   if (!project.houses.length) { body.textContent = 'Дома пока не созданы. Создайте дом в дополнительных сведениях человека.'; return; }
   const search = document.createElement('input'), empty = document.createElement('p');
   search.type='search';search.placeholder='Найти дом';search.setAttribute('aria-label','Поиск домов');
@@ -1500,8 +1596,7 @@ function renderHouseEditor(): void {
     empty.hidden=drafts.some(draft=>!draft.row.hidden);
   }
   const plane = document.createElement('div'); plane.className = 'house-plane';
-  const hint = document.createElement('small'); hint.textContent = 'По горизонтали — оттенок, по вертикали — светлота. Перетащите точку дома, чтобы изменить цвет.';
-  search.oninput=filter; body.append(hint,plane,search,empty);
+  search.oninput=filter; body.append(plane,search,empty);
   for (const h of [...project.houses].sort((a,b)=>a.name.localeCompare(b.name,'ru'))) {
     const row = document.createElement('div'); row.className = 'house-edit-row';
     const name = document.createElement('input'); name.value = h.name; name.setAttribute('aria-label', 'Название дома');

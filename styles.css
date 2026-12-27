@@ -31,8 +31,9 @@ canvas:focus-visible { box-shadow: inset 0 0 0 2px #89ad94; }
 .canvas-toolbar { position: absolute; left: 20px; top: 18px; right: 20px; display: flex; align-items: center; gap: 8px; pointer-events: none; font-size: 11px; color: #6c8071; }
 #tree-counts { display: grid; gap: 2px; }
 .live-dot { width: 6px; height: 6px; border-radius: 100%; background: #74a584; }
-.filter-label { margin-left: auto; display: flex; align-items: center; gap: 8px; pointer-events: auto; }
-.filter-label select { font-size: 11px; width: 160px; background: #ffffffdf; }
+.tree-filters { display:flex; gap:4px; min-width:0; margin-left:auto; overflow-x:auto; scrollbar-width:thin; pointer-events:auto; padding:2px; }
+.tree-filters button { flex:none; white-space:nowrap; padding:7px 9px; font-size:12px; }
+.tree-filters button[aria-pressed=true]:not(:disabled) { background:#e0bf58; border-color:#e0bf58; color:#232015; }
 .canvas-bottom { position: absolute; bottom: 15px; left: 20px; right: 20px; display: flex; justify-content: space-between; align-items: center; gap: 10px; pointer-events: none; font-size: 10px; color: #859287; }
 .canvas-bottom > div { pointer-events: auto; display: flex; gap: 5px; align-items: center; background: #fff; border: 1px solid #dce4dc; border-radius: 9px; padding: 4px; }
 .canvas-bottom button { border: none; padding: 6px; font-size: 11px; }#zoom-label { min-width: 34px; text-align: center; }
@@ -71,7 +72,6 @@ small, .intro, .help, #no-selection, .empty p, footer { color: #a9a698; }
 .live-dot { background: #e0bf58; }
 input, select, textarea { color: #dadada; background: #1c1c1c; border-color: #45444a; }
 input::placeholder, textarea::placeholder { color: #87867f; }
-.filter-label select { background: #292929; }
 .canvas-bottom > div { background: #292929; border-color: #424249; }
 canvas:focus-visible { box-shadow: inset 0 0 0 1px #a98d40; }
 .seed { color: #e0bf58; background: #302d24; }
@@ -234,6 +234,14 @@ button.bar-row { width:100%;text-align:left }
 .image-viewport .photo-stage { max-width:none }
 .image-viewport img { width:100%;max-height:none }
 #biography-sheet { min-height:36vh }
+.biography-actions, .biography-tab-row { display:flex; align-items:center; flex-wrap:wrap; gap:7px; }
+.biography-tab-row { margin:12px 0; }
+.biography-tabs { display:flex; flex-wrap:wrap; gap:5px; }
+.biography-tabs [role=tab] { border-color:var(--tab-color,#59564e); background:color-mix(in srgb,var(--tab-color,#59564e) 25%,#202020); }
+.biography-tabs [role=tab][aria-selected=true] { color:#fff1b7; box-shadow:inset 0 -3px #e0bf58; }
+.biography-source { color:#d5c59d; margin-bottom:8px; overflow-wrap:anywhere; }
+.biography-tab-form .biography-actions { margin-top:12px; }
+#stats-siblings .bar-row > span:first-child { white-space:normal; }
 #editor-dialog hr { border:0;border-top:1px solid #555;margin:1.5rem 0 }
 @media(max-width:680px){.photo-editor-layout{grid-template-columns:1fr}.photo-editor-layout aside{max-height:20vh}}
 

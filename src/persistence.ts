@@ -58,6 +58,18 @@ export function validate(data: unknown, knownMedia?: ReadonlyMap<string, string>
       && new Set(pet.previousOwnerIds).size === pet.previousOwnerIds.length
       && pet.previousOwnerIds.every(id => validOwner(id) && id !== pet.activeOwnerId), 'хозяева питомца');
   }
+  for (const p of data.people) if (p.biographyTabs !== undefined) {
+    requireValue(Array.isArray(p.biographyTabs), 'вкладки биографии');
+    const tabs = new Set<string>();
+    for (const tab of p.biographyTabs) {
+      requireValue(object(tab) && identifier(tab.id) && !tabs.has(tab.id) && typeof tab.title === 'string'
+        && !!tab.title.trim() && tab.title.length <= 120 && typeof tab.text === 'string'
+        && (tab.source === undefined || (typeof tab.source === 'string' && tab.source.length <= 240))
+        && (tab.authorId === undefined || people.has(tab.authorId))
+        && (tab.history === undefined || (Array.isArray(tab.history) && tab.history.every((item: unknown) => typeof item === 'string'))), 'вкладка биографии');
+      tabs.add(tab.id);
+    }
+  }
   requireValue(Array.isArray(data.media) && Array.isArray(data.marriages), 'галерея или браки');
   const mediaIds = new Set<string>();
   for (const m of data.media) {

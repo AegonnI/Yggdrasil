@@ -94,7 +94,16 @@
       </section>
     </aside>
     <section class="workspace" aria-label="Семейное дерево">
-      <div class="canvas-toolbar"><button id="tree-search" class="primary" aria-label="Найти человека" title="Найти человека"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg></button><span class="live-dot"></span><span id="tree-counts"><span id="count">0 чел. · 0 на холсте</span><span id="pet-count">Питомцы: 0 · 0 на холсте</span></span><label class="filter-label">Показать <select id="filter" aria-label="Каких родственников показать"><option id="previous-filter" value="previous" hidden disabled></option><option value="all">Всё дерево</option><option value="ancestors">Предков выбранного</option><option value="descendants">Потомков выбранного</option><option value="blood">Кровных родственников</option><option value="family">Ближайшую семью</option><option value="pets">Люди с питомцами</option><option id="refocus-filter" value="refocus" hidden disabled>Применить к выбранному</option></select></label></div>
+      <div class="canvas-toolbar"><button id="tree-search" class="primary" aria-label="Найти человека" title="Найти человека"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg></button><span class="live-dot"></span><span id="tree-counts"><span id="count">0 чел. · 0 на холсте</span><span id="pet-count">Питомцы: 0 · 0 на холсте</span></span>
+        <div id="filter" class="tree-filters" role="group" aria-label="Каких родственников показать">
+          <button type="button" data-filter="all" title="Всё дерево" aria-pressed="true">Всё дерево</button>
+          <button type="button" data-filter="ancestors" title="Предки выбранного" aria-pressed="false">Предки</button>
+          <button type="button" data-filter="descendants" title="Потомки выбранного" aria-pressed="false">Потомки</button>
+          <button type="button" data-filter="blood" title="Кровные родственники" aria-pressed="false">Кровные</button>
+          <button type="button" data-filter="family" title="Ближайшая семья" aria-pressed="false">Семья</button>
+          <button type="button" data-filter="pets" title="Люди с питомцами" aria-pressed="false">Питомцы</button>
+        </div>
+      </div>
       <label class="house-filter-label">Дом <select id="house-filter"><option value="">Все дома</option></select><button id="house-lists" type="button">Списки домов</button></label>
       <button id="card-biography" hidden>Биография</button>
       <canvas id="canvas" tabindex="0" aria-label="Canvas дерева. N — человек, Tab — ребёнок, стрелки — навигация, F2 — редактирование."></canvas>
@@ -173,6 +182,7 @@
     <button id="parent-density" class="wide">Возраст родителей при рождении детей ↗</button>
     <button id="event-density" class="wide">Распределение рождений и смертей ↗</button></details><details class="stats-section" open><summary>Пол</summary><div id="stats-sex" class="bars"></div>
     <div class="sex-list"><select aria-label="Пол для списка" id="sex-choice"></select><button id="sex-list">Открыть список</button></div></details>
+    <details class="stats-section" open><summary>Братья и сёстры</summary><small>Пары из текущей выборки с общим непосредственным родителем.</small><div id="stats-siblings" class="bars"></div></details>
     <button id="open-pie" class="wide">Доли домов во всём дереве ↗</button>
     <details class="stats-section" open><summary>Поколения</summary><small>По году рождения · шкала Маккриндла с 1946 года.</small><div id="stats-generations" class="bars"></div><small id="generations-note"></small></details>
     <details id="stats-names-details" class="stats-section" open><summary>Имена</summary><button id="open-names">Открыть гистограмму имён ↗</button><button id="open-frequency">Частота повторений имён ↗</button><div id="stats-names" class="bars"></div></details>
@@ -199,7 +209,7 @@
     <div id="stats-histogram" class="bars"></div>
     <div id="name-columns"></div><output id="name-readout"></output>
   </div>
-  <footer><span id="message" role="status" aria-live="polite">Готово к новой истории</span><span>Локальный проект · 0.9.6.1</span></footer>
+  <footer><span id="message" role="status" aria-live="polite">Готово к новой истории</span><span>Локальный проект · 0.9.7</span></footer>
   <script type="module" src="dist/renderer.js"></script>
 <dialog id="tree-loading" aria-label="Загрузка дерева"><progress></progress> Загрузка дерева…</dialog>
 </body>
