@@ -14,7 +14,7 @@ let legacyPortraits={};
 const element=id=>document.getElementById(id);
 const displayTitle=title=>/^мо[её] семейное дерево$/iu.test(title.trim()) ? 'Family' : title;
 const soft=(callback)=>{ try { return callback(); } catch { return undefined; } };
-const prefIds=['fan-mode','experimental-dates','estimate-spread','quick-mode'];
+const prefIds=['compact-filters','fan-mode','experimental-dates','estimate-spread','quick-mode'];
 const readPref=id=>element(id).type==='checkbox' ? element(id).checked : element(id).value;
 const compactOnLoad = mobileViewport.matches;
 function preferencesKey(id) { return `ygg-web-v1:${user?.profile}:${id}${compactOnLoad ? ':phone' : ''}`; }

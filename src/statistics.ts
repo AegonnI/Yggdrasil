@@ -138,3 +138,18 @@ export function familyCompleteness(project: Project) {
   }
   return { missingParent, missingMarriage };
 }
+
+// Half-open ranges include fractional ages from estimated dates. Keep empty bins.
+export function parentAgeBins(samples:ReadonlyArray<{age:number}>) {
+  if(!samples.length)return [];
+  let min=Infinity, max=-Infinity;
+  for(const {age} of samples){min=Math.min(min,age);max=Math.max(max,age);}
+  let step=1;
+  for(let power=1;Math.floor(max/step)-Math.floor(min/step)>=30;power*=10) {
+    step=[power*2,power*5,power*10].find(n=>Math.floor(max/n)-Math.floor(min/n)<30) ?? power*10;
+  }
+  const first=Math.floor(min/step)*step;
+  const bins=Array.from({length:Math.floor((max-first)/step)+1},(_,i)=>({from:first+i*step,until:first+(i+1)*step,count:0}));
+  for(const {age} of samples) bins[Math.floor((age-first)/step)]!.count++;
+  return bins;
+}

@@ -29,7 +29,10 @@ async function select(id) {
 }
 try {
   await page.locator('#open').click(); await page.locator('#open-other').click(); await page.waitForFunction(() => document.querySelector('#count').textContent.startsWith('7 '));
-  assert.equal(await page.locator('.brand').textContent(), 'YИггдрасиль'); assert.equal(await page.locator('.tools h1,.tools .intro,#reset-layout').count(), 0);
+  assert.equal(await page.locator('.brand').textContent(), 'Иггдрасиль');
+  assert.ok(await page.locator('.brand .mark img').evaluate(img=>img.complete && img.naturalWidth>0));
+  assert.equal(await page.locator('[data-filter=all] image').getAttribute('href'),'assets/yggdrasil.svg');
+  assert.equal(await page.locator('.tools h1,.tools .intro,#reset-layout').count(), 0);
   await page.locator('.view-settings .field-settings').click(); assert.ok(await page.locator('#editor-dialog #person-form').isVisible());
   await page.locator('[data-field-visibility="patronymic"]').uncheck(); await page.locator('[data-field-visibility="additionalNames"]').uncheck();
   await page.locator('#patronymic').fill('Заполнено в настройках'); await page.locator('#patronymic').blur();
@@ -49,7 +52,7 @@ try {
   saved = await save(); assert.equal(saved.descentLinks.length, 1); assert.equal(saved.relationships.length, p.relationships.length);
   await page.locator('#undo').click(); assert.equal((await save()).descentLinks.length, 0); await page.locator('#redo').click();
   await page.locator('#show-stats').click();
-  await page.locator('#sex-list').click(); assert.ok(await page.locator('.person-result').count()); await page.locator('#dialog-close').click();
+  assert.equal(await page.locator('#sex-list,#sex-choice').count(),0); await page.locator('#stats-sex button').filter({hasText:/[1-9]/}).first().click(); assert.ok(await page.locator('.person-result').count()); await page.locator('#dialog-close').click();
   await page.locator('#event-density').click();
   assert.match(await page.locator('#density-coverage').textContent(), /Учтено 2 из 14/); assert.equal(await page.locator('#event-density-chart path').count(), 2);
   await page.locator('#density-precision').selectOption('year'); assert.match(await page.locator('#density-coverage').textContent(), /Учтено 8 из 14/);

@@ -1,6 +1,6 @@
 {
   "name": "project-yggdrasil",
-  "version": "0.9.8",
+  "version": "0.9.9",
   "private": true,
   "type": "module",
   "main": "dist/main.js",
@@ -13,7 +13,7 @@
     "test:server": "npm run build && node --test tests/server.test.mjs",
     "start": "tsc && electron .",
     "test": "tsc && node --test tests/*.test.mjs",
-    "smoke": "tsc && node scripts/storage-lock-smoke.mjs && node scripts/smoke.mjs && node scripts/features-smoke.mjs && node scripts/layout-smoke.mjs && node scripts/iteration4-smoke.mjs && node scripts/iteration5-smoke.mjs && node scripts/recovery-restart-smoke.mjs && node scripts/portrait-smoke.mjs && node scripts/fantasy-smoke.mjs && node scripts/iteration7-smoke.mjs && node scripts/layout-families-smoke.mjs && node scripts/compact-ui-smoke.mjs && node scripts/layout-rows-smoke.mjs && node scripts/rigid-layout-smoke.mjs && node scripts/map-and-style-smoke.mjs && node scripts/history-smoke.mjs",
+    "smoke": "tsc && node scripts/storage-lock-smoke.mjs && node scripts/smoke.mjs && node scripts/features-smoke.mjs && node scripts/layout-smoke.mjs && node scripts/iteration4-smoke.mjs && node scripts/iteration5-smoke.mjs && node scripts/recovery-restart-smoke.mjs && node scripts/portrait-smoke.mjs && node scripts/fantasy-smoke.mjs && node scripts/iteration7-smoke.mjs && node scripts/layout-families-smoke.mjs && node scripts/compact-ui-smoke.mjs && node scripts/layout-rows-smoke.mjs && node scripts/rigid-layout-smoke.mjs && node scripts/map-and-style-smoke.mjs && node scripts/history-smoke.mjs && node scripts/statistics-smoke.mjs",
     "smoke:recovery": "tsc && node scripts/recovery-smoke.mjs"
   },
   "devDependencies": {

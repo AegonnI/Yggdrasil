@@ -23,7 +23,7 @@ test('fan preserves both paths to a repeated ancestor and never expands missing 
   assignSecondaryParent(p,kid,b);
   const slots=fanSlots(p,kid);
   assert.equal(slots.filter(s=>s.id===top).length,2);
-  assert.equal(slots.filter(s=>!s.id).length,6);
+  assert.equal(slots.filter(s=>!s.id).length,2);
   assert.deepEqual(branch(p,kid,'ancestors'),new Set([a,b,kid,top]));
   assert.deepEqual(branch(p,top,'descendants'),new Set([a,b,kid,top]));
 });
@@ -58,5 +58,29 @@ test('large sibling sets stay grouped with a bounded fan',()=>{
     p.relationships.push({childId,parentId:id,kind:'parent-child',order:i,id:childId});
   }
   assert.equal(siblingReview(p,visible).people.size,20000);
-  assert.equal(fanSlots(p,'1',100).length,5);
+  assert.equal(fanSlots(p,'1',100).length,3);
+});
+
+test('fan defaults to the deepest known generation, with manual limits and usable long branches',()=>{
+  const p=newProject();
+  for(let i=0;i<120;i++) p.relationships.push({childId:String(i),parentId:String(i+1)});
+  const full=fanSlots(p,'0');
+  assert.equal(full[1].span,0.5);
+  assert.equal(full[2].span,0.5);
+  assert.ok(full.slice(1).every(s=>s.span>0 && s.span<=0.5 && s.start+s.span<=1.000001));
+  assert.equal(full.at(-2).id,'120');
+  assert.equal(full.at(-2).level,120);
+  assert.ok(full.at(-2).span>0.001);
+  assert.equal(fanSlots(p,'0',9).at(-2).id,'9');
+  assert.equal(fanSlots(p,'0',1).length,3);
+  assert.equal(fanSlots(p,'120').length,3);
+});
+
+test('collapsed ancestry does not enumerate exponentially many paths or cut off the last ring',()=>{
+  const p=newProject();
+  for(let i=0;i<60;i++)for(const child of ['a','b'])for(const parent of ['a','b'])
+    p.relationships.push({childId:child+i,parentId:parent+(i+1)});
+  const slots=fanSlots(p,'a0');
+  assert.equal(slots.at(-1).level,60);
+  assert.ok(slots.length<250);
 });

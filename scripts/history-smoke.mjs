@@ -33,8 +33,7 @@ try {
   await page.locator('#save-state').filter({hasText:'Проект открыт'}).waitFor();
   await click('#show-stats'); await click('#review-siblings');
   await page.locator('.sibling-group button').filter({hasText:'Анна'}).click();
-  await click('#preferences'); await page.locator('#fan-mode').check(); await click('#preferences');
-  await click('[data-filter=ancestors]');
+  await click('#preferences'); await click('#fan-mode'); await click('#preferences'); await click('[data-filter=fan]');
   assert.equal(await page.locator('.ancestor-fan g[data-id]').count(),2);
   await page.locator('.ancestor-fan').screenshot({path:resolve(dir,'fan.png')});
   await click('#dialog-close');

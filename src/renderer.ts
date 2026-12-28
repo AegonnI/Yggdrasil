@@ -1,3 +1,4 @@
+import { inspectChart, type ChartPoint } from './chart-inspector.js';
 import { historyEntries, siblingReview } from './history.js';
 import { renderFan } from './fan.js';
 import { previewBook } from './book.js';
@@ -23,7 +24,7 @@ import { installUsageStatistics } from './usage-statistics.js';
 import { keyIntent, type Intent } from './interaction.js';
 import { automaticSuffixes } from './naming.js';
 import { applyQuickEntry } from './quick-entry.js';
-import { familyCompleteness, parentAgeDensity, siblingStatistics, statistics, statisticsSelection, type AgeGroup } from './statistics.js';
+import { familyCompleteness, parentAgeBins, parentAgeDensity, siblingStatistics, statistics, statisticsSelection, type AgeGroup } from './statistics.js';
 import { chronologyDate, eventDensity, eventHistogram, calendarStatistics, type CalendarMode, type CalendarBins } from './calendar-statistics.js';
 import { cloneProject, snapshot, type Snapshot } from './snapshot.js';
 import type { View, ProjectCalendar, House } from './domain.js';
@@ -283,11 +284,48 @@ function refreshSelectionControls(): void {
   parentButton.title = hasPrimary ? 'Основной родитель уже есть. Выберите его (↑), чтобы добавить предка выше.' : 'Создать пустого родителя над выбранным человеком. Дом копируется как редактируемое значение.';
 }
 const filterButtons = Array.from($('filter').querySelectorAll<HTMLButtonElement>('button[data-filter]'));
+const filterTip=document.createElement('span');
+filterTip.className='projection-tip';filterTip.hidden=true;filterTip.setAttribute('role','tooltip');
+$('filter').after(filterTip);
+function applyProjectionOptions() {
+  $('filter').classList.toggle('compact',input('compact-filters').checked);
+  filterButtons.find(b=>b.dataset.filter==='fan')!.hidden=!input('fan-mode').checked;
+  filterTip.hidden=true;
+}
+for(const id of ['compact-filters','fan-mode']) {
+  const field=input(id);
+  if(!window.desktop.viewChanged) try {field.checked=localStorage.getItem('ygg-'+id)==='1';} catch {}
+  field.addEventListener('change',()=>{
+    if(!window.desktop.viewChanged) try {localStorage.setItem('ygg-'+id,field.checked?'1':'0');} catch {}
+    applyProjectionOptions();
+  });
+}
+applyProjectionOptions();
+for(const control of filterButtons) {
+  function hint() {
+    if(!input('compact-filters').checked)return;
+    filterTip.textContent=control.title;filterTip.hidden=false;
+    const rect=control.getBoundingClientRect(), zone=filterTip.parentElement!.getBoundingClientRect();
+    filterTip.style.left=Math.max(0,Math.min(zone.width-filterTip.offsetWidth,rect.left-zone.left+rect.width/2-filterTip.offsetWidth/2))+'px';
+  }
+  control.onfocus=control.onpointerenter=hint;
+  control.onblur=control.onpointerleave=control.onpointerdown=()=>{filterTip.hidden=true;};
+  control.onkeydown=e=>{
+    if(e.ctrlKey||e.metaKey||e.altKey)return;
+    e.stopPropagation();
+    if(e.key==='Escape'){filterTip.hidden=true;canvasElement.focus();return;}
+    if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+    e.preventDefault();
+    const available=filterButtons.filter(b=>!b.disabled && !b.hidden);
+    const i=available.indexOf(control);
+    available[e.key==='Home'?0:e.key==='End'?available.length-1:(i+(e.key==='ArrowRight'?1:-1)+available.length)%available.length]?.focus();
+  };
+}
 function refreshFilterSelection(hasPerson: boolean): void {
   for (const control of filterButtons) {
     const filter = control.dataset.filter;
     control.disabled = !hasPerson && filter !== 'all' && filter !== 'pets';
-    control.setAttribute('aria-pressed', String(project.view.filter === filter));
+    if(filter!=='fan') control.setAttribute('aria-pressed', String(project.view.filter === filter));
   }
 }
 const motionFields = [['tree-animations','animateGrowth'], ['tree-float','animateFloat'], ['tree-attraction','animateAttraction'], ['tree-lightning','animateLightning']] as const;
@@ -713,29 +751,6 @@ function commitQuick(): boolean {
   } catch (e) { message((e as Error).message, true); return false; }
 }
 function cancelQuick(): void { quickEditing = false; form.inert = false; $('quick-editor').hidden = true; document.querySelector('.inspector')!.scrollTop = 0; canvasElement.focus(); }
-function inspectAxis(svg: SVGSVGElement, left: number, width: number, format: (fraction: number) => string): void {
-  const marker = document.createElementNS(svg.namespaceURI!, 'path');
-  marker.setAttribute('stroke', '#f4e3a8'); marker.setAttribute('pointer-events', 'none');
-  const output = document.createElement('output');
-  output.textContent = 'Щёлкните по графику, чтобы увидеть значение по горизонтали.';
-  svg.after(output); svg.tabIndex = 0;
-  let fraction = 0.5;
-  function show(value: number) {
-    fraction = Math.max(0, Math.min(1, value));
-    if (!marker.parentNode) svg.append(marker);
-    marker.setAttribute('d', 'M' + (left + fraction * width) + ' 38v382');
-    output.textContent = format(fraction);
-  }
-  svg.addEventListener('click', event => {
-    const matrix = svg.getScreenCTM(); if (!matrix) return;
-    const point = new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse());
-    show((point.x-left)/width);
-  });
-  svg.addEventListener('keydown', event => {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-    event.preventDefault(); show(fraction + (event.key === 'ArrowLeft' ? -.01 : .01));
-  });
-}
 function expandChart(title: string, ids: string[]) {
   const body = showDialog(title);
   const slots = ids.map(id => {
@@ -745,7 +760,7 @@ function expandChart(title: string, ids: string[]) {
 }
 $('open-pie').onclick = () => expandChart('Доли домов во всём дереве', ['house-shares']);
 $('open-histogram').onclick = () => expandChart('Гистограмма возраста, лет', ['stats-histogram']);
-$('open-names').onclick = () => expandChart('Гистограмма имён', ['name-columns','name-readout']);
+
 function renderHouseShares(): void {
   const root = $('house-shares'), total = project.people.length;
   root.replaceChildren();
@@ -780,27 +795,33 @@ function renderHouseShares(): void {
     const dx = Math.cos(middle), dy = Math.sin(middle);
     const halfWidth = measure.measureText(house.name).width / 2 + 3;
     const halfAngle = Math.min(Math.PI / 2, sweep / 2);
-    const radii = count === total ? [0] : [59, 70, 47, 34];
+    const radii = count === total ? [0] : [59,70,47,34,80,54,64,76,86];
+    const rotation=count===total?0:middle+(dx<0?Math.PI:0);
     let caption: SVGTextElement | undefined;
-    for (const radius of radii) {
-      const cx = radius * dx, cy = radius * dy;
+    for (const angle of [rotation,0]) {
+      if(caption)break;
+      for (const radius of radii) {
+        const cx = radius * dx, cy = radius * dy;
       const fits = [-halfWidth, halfWidth].every(x => [-7, 7].every(y => {
-        const px = cx + x, py = cy + y;
+        const px=cx+x*Math.cos(angle)-y*Math.sin(angle), py=cy+x*Math.sin(angle)+y*Math.cos(angle);
         return Math.hypot(px, py) <= 96 &&
           (count === total || Math.abs(Math.atan2(dx * py - dy * px, dx * px + dy * py)) < halfAngle);
       }));
       if (!fits) continue;
       caption = document.createElementNS(ns, 'text');
       caption.setAttribute('x', String(cx)); caption.setAttribute('y', String(cy));
+      caption.setAttribute('transform','rotate('+(angle*180/Math.PI)+' '+cx+' '+cy+')');
       caption.textContent = house.name; names.append(caption);
       break;
+      }
     }
     sectors.push(sector); captions.push(caption);
     start += count;
     sector.setAttribute('fill', house.color);
     const title = document.createElementNS(ns, 'title'); title.textContent = label;
     sector.append(title); svg.append(sector); list.add(new Option(label, house.id));
-    sector.addEventListener('pointerenter', () => { list.value = house.id; highlight(); });
+    const inspect=()=>{list.value=house.id;highlight();};
+    sector.addEventListener('pointerenter',inspect);sector.addEventListener('click',inspect);
   }
   function highlight(index = list.selectedIndex) {
     sectors.forEach((sector, i) => {
@@ -855,13 +876,6 @@ function renderStatistics(): void {
     { name:'Другой родитель различается', count:siblings.different },
     { name:'Другой родитель не указан у одного или обоих', count:siblings.incomplete },
   ]);
-  const choice=$<HTMLSelectElement>('sex-choice'), old=choice.value;
-  choice.replaceChildren(...rows.map(row=>new Option(row.name+' · '+row.count,row.key)));
-  choice.value=rows.find(row=>row.key===old && row.count)?.key ?? rows.find(row=>row.count)?.key ?? 'unknown';
-  $('sex-list').onclick=()=>{
-    const row=rows.find(row=>row.key===choice.value)!;
-    showPeople('Пол · '+row.name,row.ids);
-  };
   renderHouseShares();
   $('biography-count').textContent = String(s.biographies.length);
   $('open-biographies').onclick = () => {
@@ -899,17 +913,31 @@ function renderStatistics(): void {
   bars('stats-generations', s.generations);
   $('generations-note').textContent = 'Без точного года рождения · '+s.missingGeneration+
     (project.calendar.mode==='fantasy' ? '. Годы по основной шкале.' : '');
-  const columns = $('name-columns'), readout = $('name-readout');
-  columns.replaceChildren(); readout.textContent = s.names.length ? '' : 'В этой выборке пока нет имён.';
-  for (const row of s.names) {
-    const column = document.createElement('button'), bar = document.createElement('i'), caption = document.createElement('span');
-    const captionText = row.name + ' · ' + row.count;
-    column.title = captionText; column.setAttribute('aria-label', captionText);
-    bar.style.height = (96 * row.count / s.names[0]!.count) + 'px';
-    caption.textContent = row.name; column.append(bar, caption); columns.append(column);
-    const inspect = () => { readout.textContent = captionText; };
-    column.onfocus = column.onpointerenter = column.onclick = inspect;
-  }
+  $('open-names').onclick=()=>{
+    expandChart('Гистограмма имён',['name-columns']);
+    const columns=$('name-columns'), search=document.createElement('input');
+    search.type='search'; search.placeholder='Найти имя'; search.setAttribute('aria-label',search.placeholder);
+    columns.before(search);search.hidden=s.names.length<12;
+    const more=button('Показать ещё',()=>draw(false)); columns.after(more);
+    let offset=0;
+    function draw(reset=true) {
+      if(reset){columns.replaceChildren();offset=0;}
+      const query=normalizePersonQuery(search.value);
+      let shown=0;
+      while(offset<s.names.length && shown<300) {
+        const row=s.names[offset++]!;
+        if(!normalizePersonQuery(row.name).includes(query))continue;
+        const column=button('',()=>showPeople(row.name,row.ids));
+        const name=document.createElement('span'),count=document.createElement('b'),bar=document.createElement('i');
+        name.textContent=row.name;count.textContent=String(row.count);
+        bar.style.width=100*row.count/s.names[0]!.count+'%';
+        column.append(name,count,bar);columns.append(column);shown++;
+      }
+      more.hidden=offset===s.names.length;
+      if(!columns.childElementCount) columns.textContent=query?'Нет совпадений.':'В этой выборке пока нет имён.';
+    }
+    search.oninput=()=>draw();draw();
+  };
   bars('stats-names', [...s.names, { name: 'Без имени', count: s.unnamed, ids: s.unnamedIds }]);
   renderCalendar();
   renderIssues();
@@ -938,10 +966,13 @@ $('ego-focus').addEventListener('click', () => { if (selected && commitQuick() &
 $('save').addEventListener('click', () => void save()); $('save-as').addEventListener('click', () => void save(true)); $('open').addEventListener('click', () => void showOpenProjects());
 $('zoom-in').addEventListener('click', () => tree.zoom(1.2)); $('zoom-out').addEventListener('click', () => tree.zoom(1 / 1.2));
 for (const control of filterButtons) control.onclick = () => {
+  if(control.dataset.filter==='fan') {
+    if(selected && commitQuick() && commitForm()) openFan(selected);
+    return;
+  }
   const filter = control.dataset.filter as View['filter'];
   const focusId = filter === 'all' || filter === 'pets' ? undefined : selected;
   if (!commitQuick() || !commitForm()) return;
-  if (filter==='ancestors' && focusId && input('fan-mode').checked) return openFan(focusId);
   if (project.view.filter === filter && project.view.focusId === focusId && !project.view.addedUnderFilter?.length) return;
   changeLayout(view => { delete view.addedUnderFilter; view.filter = filter; view.focusId = focusId; });
 };
@@ -1764,7 +1795,7 @@ $('open-calendar').onclick = () => {
   mode.setAttribute('aria-label', 'События на графике'); mode.add(new Option('Рождения', 'birth')); mode.add(new Option('Смерти', 'death')); mode.add(new Option('Общее', 'both')); mode.value = $<HTMLSelectElement>('calendar-mode').value;
   const draw = () => {
     chart.replaceChildren(); const data = calendarStatistics(project, mode.value as CalendarMode, 'date', statisticsPeople());
-    const note = document.createElement('p'); note.textContent = `Рождения — жёлтые, смерти — голубые. Полые точки — приблизительные даты или варианты. Нажмите на точку для просмотра даты и карточки. Событий на графике ${data.chartEvents}; исключено ${data.chartExcluded}: нет полного дня, месяца и года либо указан диапазон.`;
+    const note = document.createElement('p'); note.textContent = `Рождения — жёлтые, смерти — голубые. Полые точки — приблизительные даты или варианты. Нажмите на точку для перехода к карточке. Событий на графике ${data.chartEvents}; исключено ${data.chartExcluded}: нет полного дня, месяца и года либо указан диапазон.`;
     chart.append(note); if (!data.points.length) { chart.append('Нет подходящих дат в отображаемом дереве.'); return; }
     const ns = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(ns, 'svg'); svg.setAttribute('viewBox', '0 0 1000 560'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Год по вертикали, день и месяц по горизонтали'); svg.classList.add('calendar-chart');
@@ -1782,9 +1813,10 @@ $('open-calendar').onclick = () => {
     text('День / месяц', 440, 550); text('Год', 10, 22);
     const selectedPoint = document.createElement('p'), dots=document.createElementNS(ns,'g');
     const people=new Map(project.people.map(person=>[person.id,person]));
+    const chartPoints:ChartPoint[]=[];
     const pageSize=2000, pagination=document.createElement('p');
     const showPage=(offset: number)=>{
-      dots.replaceChildren(); selectedPoint.replaceChildren();
+      dots.replaceChildren(); selectedPoint.replaceChildren(); chartPoints.length=0; inspector.reset();
       for (const point of data.points.slice(offset,offset+pageSize)) {
         const circle = document.createElementNS(ns, 'circle'); circle.setAttribute('cx', String(x(point.month, point.day))); circle.setAttribute('cy', String(y(point.year))); circle.setAttribute('r', '5');
         const color = point.kind === 'birth' ? '#e0bf58' : '#82c5e8'; circle.setAttribute('fill', point.approximate || point.alternative ? '#1c1c1c' : color); circle.setAttribute('stroke', color); circle.setAttribute('tabindex', '0');
@@ -1792,16 +1824,20 @@ $('open-calendar').onclick = () => {
         const title=document.createElementNS(ns,'title'); title.textContent=`${personLabel(person)} · ${point.kind === 'birth' ? 'рождение' : 'смерть'} ${formatDate(point, false, project.calendar)}${point.alternative ? ' (вариант)' : ''}`; circle.append(title);
         const jump=()=>{ $('stats-panel').hidden=true; jumpToPerson(point.id); };
         const inspect=()=>selectedPoint.replaceChildren(title.textContent!,' ',button('К карточке',jump));
-        circle.addEventListener('click',inspect); circle.addEventListener('keydown',e=>{ if(e.key==='Enter') inspect(); }); dots.append(circle);
+        const i=chartPoints.length;
+        chartPoints.push({x:x(point.month,point.day),y:y(point.year),color,label:title.textContent,activate:inspect});
+        circle.onfocus=()=>inspector.focus(i);circle.onblur=inspector.reset;
+        circle.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();inspect();}};
+        dots.append(circle);
       }
       pagination.textContent=`Показаны события ${offset+1}–${Math.min(offset+pageSize,data.points.length)} из ${data.points.length}. `;
       if (offset>0) pagination.append(button('Предыдущие',()=>showPage(offset-pageSize)));
       if (offset+pageSize<data.points.length) pagination.append(button('Следующие',()=>showPage(offset+pageSize)));
     };
-    svg.append(dots); showPage(0);
+    svg.append(dots);
     if (data.points.length>pageSize) chart.append(pagination);
     chart.append(svg,selectedPoint);
-    inspectAxis(svg, 70, 890, fraction => new Date(Date.UTC(2000,0,1 + Math.min(365,Math.round(366*fraction)))).toLocaleDateString('ru', {day:'numeric', month:'long'}));
+    const inspector=inspectChart(svg,chartPoints); showPage(0);
   };
   mode.onchange = draw; body.append(mode, chart); draw();
 };
@@ -2352,17 +2388,80 @@ function mediaEditor(id: string, personId?: string, back: () => void = () => gal
 }
 $('parent-density').onclick = () => {
   const body = showDialog('Возраст родителя при рождении ребёнка'), data = parentAgeDensity(project, input('stats-estimates').checked, experimentalDates(), statisticsPeople());
-  const note = document.createElement('p'); note.textContent = `Все дети, оба родителя, только видимые люди. Учтено ${data.samples.length} из ${data.total} связей, исключено ${data.excluded}, оценок ${data.estimated}.${input('experimental-dates').checked ? ' Экспериментальных: ' + data.samples.filter(sample=>sample.experimental).length + '.' : ''} Гауссова плотность; ширина сглаживания ${data.bandwidth.toFixed(1)} года. Возраст — ${project.calendar.mode === 'fantasy' ? 'разность годов' : 'полные годы'}; оценки — середины интервалов.`; body.append(note);
-  if (!data.samples.length) { body.append('Недостаточно дат рождения. Для неполных дат включите оценки в статистике.'); return; }
-  const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'); svg.classList.add('calendar-chart'); svg.setAttribute('viewBox', '0 0 1000 500'); svg.setAttribute('aria-label', 'Плотность возраста родителей'); svg.setAttribute('role', 'img');
-  const maxX = data.points.at(-1)!.x, maxY = Math.max(...data.points.map(x => x.y));
-  const path = document.createElementNS(ns, 'path'); path.setAttribute('d', data.points.map((p, i) => `${i ? 'L' : 'M'}${70 + p.x / maxX * 880},${420 - p.y / maxY * 350}`).join(' ')); path.setAttribute('fill', 'none'); path.setAttribute('stroke', '#dfbf59'); path.setAttribute('stroke-width', '3'); svg.append(path);
-  for (let i = 0; i <= 5; i++) { const text = document.createElementNS(ns, 'text'); text.setAttribute('x', String(70 + i * 176)); text.setAttribute('y', '450'); text.textContent = (maxX * i / 5).toFixed(0); svg.append(text); const y = document.createElementNS(ns, 'text'); y.setAttribute('x', '5'); y.setAttribute('y', String(420 - i * 70)); y.textContent = (maxY * i / 5).toFixed(3); svg.append(y); }
-  const axis = document.createElementNS(ns, 'text'); axis.setAttribute('x', '300'); axis.setAttribute('y', '485'); axis.textContent = 'Возраст, лет · плотность, 1/год'; svg.append(axis); body.append(svg);
-  inspectAxis(svg, 70, 880, fraction => 'Возраст · ' + (maxX * fraction).toLocaleString('ru', { maximumFractionDigits: 1 }) + ' лет');
-  appendPeoplePages(body,[...data.samples].sort((a,b)=>a.age-b.age),sample=>sample.parentId,
-    (sample,person,people)=>button(`${sample.estimated ? '≈ ' : ''}${sample.age} лет · ${personLabel(person)} → ${personLabel(people.get(sample.childId)!)}`,()=>jumpToPerson(person.id)));
-
+  const note=document.createElement('p'), chart=document.createElement('div'), mode=document.createElement('select');
+  mode.id='parent-style';mode.setAttribute('aria-label','Вид графика');
+  mode.add(new Option('Кривая плотности','density'));mode.add(new Option('Гистограмма','histogram'));
+  body.append(mode,note,chart);
+  const summary=`Связей в расчёте ${data.samples.length} из ${data.total}, исключено ${data.excluded}, оценок ${data.estimated}.`;
+  const years=new Intl.NumberFormat('ru',{style:'unit',unit:'year',unitDisplay:'long',maximumFractionDigits:2});
+  if(!data.samples.length) {mode.hidden=true;note.textContent=summary+' Недостаточно дат рождения. Для неполных дат включите оценки.';return;}
+  function draw(){
+    const histogram=mode.value==='histogram';
+    note.textContent=summary+(data.estimated?' Оценки по серединам интервалов.':'')+
+      (histogram?' Возраст от нижней границы до верхней, не включая её.':' Гауссова плотность, сглаживание '+years.format(Math.round(data.bandwidth*10)/10)+'.');
+    const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+    svg.classList.add('calendar-chart');svg.id='parent-chart';svg.setAttribute('viewBox','0 0 1000 500');
+    svg.setAttribute('aria-label',mode.selectedOptions[0]!.text);chart.replaceChildren(svg);
+    const points:ChartPoint[]=[];
+    const text=(x:number,y:number,value:string)=>{
+      const el=document.createElementNS(ns,'text');el.setAttribute('x',String(x));el.setAttribute('y',String(y));
+      el.setAttribute('text-anchor','middle');el.textContent=value;svg.append(el);
+    };
+    const bins=parentAgeBins(data.samples);
+    const maxY=histogram?Math.max(...bins.map(b=>b.count)):Math.max(...data.points.map(p=>p.y));
+    const top=histogram && maxY>=5?Math.ceil(maxY/5)*5:maxY;
+    const levels=histogram?Math.min(top,5):5;
+    for(let i=0;i<=levels;i++){
+      const line=document.createElementNS(ns,'line');line.setAttribute('x1','70');line.setAttribute('x2','950');
+      line.setAttribute('y1',String(420-i*350/levels));line.setAttribute('y2',String(420-i*350/levels));svg.append(line);
+      text(32,425-i*350/levels,histogram?String(top*i/levels):(top*i/levels).toLocaleString('ru',{maximumSignificantDigits:2}));
+    }
+    if(histogram){
+      const step=880/bins.length, stride=Math.max(1,Math.ceil(bins.length/(innerWidth<640?7:15)));
+      bins.forEach((bin,i)=>{
+        const x=70+i*step, height=350*bin.count/top;
+        const bar=document.createElementNS(ns,'rect');
+        const w=Math.min(100,step*.86);
+        for(const [k,v] of Object.entries({x:x+(step-w)/2,y:420-height,width:w,height}))bar.setAttribute(k,String(v));
+        const label=`${bin.from} ≤ возраст < ${bin.until} — ${bin.count}`;
+        bar.dataset.count=String(bin.count);bar.setAttribute('fill','#cbae56');bar.setAttribute('aria-label',label);
+        svg.append(bar);text(x+step/2,410-height,String(bin.count));
+        if(i%stride===0 && (i+stride<=bins.length || i===0))text(x,448,String(bin.from));
+        points.push({x:x+step/2,y:420-height,color:'#cbae56',barWidth:w,label});
+      });
+      text(950,448,String(bins.at(-1)!.until));
+    }else{
+      const maxX=data.points.at(-1)!.x;
+      for(const p of data.points)points.push({x:70+p.x/maxX*880,y:420-p.y/maxY*350,color:'#dfbf59',
+        label:years.format(p.x)+' — '+p.y.toLocaleString('ru',{maximumSignificantDigits:4})+' 1/год'});
+      const path=document.createElementNS(ns,'path');
+      path.setAttribute('d',points.map((p,i)=>(i?'L':'M')+p.x+','+p.y).join(' '));
+      path.setAttribute('fill','none');path.setAttribute('stroke','#dfbf59');path.setAttribute('stroke-width','3');svg.append(path);
+      for(let i=0;i<=5;i++)text(70+i*176,450,(maxX*i/5).toLocaleString('ru',{maximumFractionDigits:1}));
+    }
+    text(500,485,'Возраст родителя в годах');
+    text(500,32,histogram?'Число связей':'Плотность, 1/год');
+    inspectChart(svg,points);
+  }
+  mode.onchange=draw;draw();
+  const links=document.createElement('div');links.className='parent-samples';body.append(links);
+  const color=(p:Person)=>houseById.get(p.houseId ?? '')?.color ?? '#888682';
+  const personLink=(p:Person)=>{
+    const name=displayName(p,project.view.settings,getSuffixes().get(p.id)) || 'Карточка '+(project.people.indexOf(p)+1);
+    const el=button(name,()=>{ $('stats-panel').hidden=true; jumpToPerson(p.id,true,true); });
+    const dates=document.createElement('small'),guess=experimentalDates()?.get(p.id);
+    dates.textContent=[guess?.birth?formatEstimatedDate(guess.birth,project.calendar):formatDate(p.birth,false,project.calendar),
+      guess?.death?formatEstimatedDate(guess.death,project.calendar):formatDate(p.death,false,project.calendar)].filter(Boolean).join(' — ');
+    el.append(dates);return el;
+  };
+  appendPeoplePages(links,[...data.samples].sort((a,b)=>a.age-b.age),sample=>sample.parentId,
+    (sample,parent,people)=>{
+      const child=people.get(sample.childId)!, row=document.createElement('div'),age=document.createElement('strong');
+      row.className='age-pair';
+      row.style.setProperty('--first',color(parent));row.style.setProperty('--second',color(child));
+      age.textContent=(sample.estimated?'≈ ':'')+years.format(sample.age);
+      row.append(age,personLink(parent),'→',personLink(child));return row;
+    });
 };
 $('event-density').onclick = () => {
   const body = showDialog('Распределение рождений и смертей'), controls = document.createElement('div'), chart = document.createElement('div'); controls.className = 'density-controls';
@@ -2407,8 +2506,9 @@ $('event-density').onclick = () => {
     } else {
       const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'); svg.classList.add('calendar-chart'); svg.id = 'event-density-chart'; svg.setAttribute('viewBox', '0 0 1000 500'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Распределение событий по хронологии');
       const maxY = Math.max(...data.series.flatMap(s => s.points.map(p => p.y))), xAt = (x: number) => 85 + (x - data.min) / (data.max - data.min) * 860;
+      const seriesColor=(kind:string)=>kind==='birth'?'#dfbf59':'#78b9da';
       for (const series of data.series) {
-        const path = document.createElementNS(ns, 'path'); path.setAttribute('d', series.points.map((p, i) => `${i ? 'L' : 'M'}${xAt(p.x)},${420 - p.y / maxY * 350}`).join(' ')); path.setAttribute('fill', 'none'); path.setAttribute('stroke', series.kind === 'birth' ? '#dfbf59' : '#78b9da'); path.setAttribute('stroke-width', '3'); svg.append(path);
+        const path = document.createElementNS(ns, 'path'); path.setAttribute('d', series.points.map((p, i) => `${i ? 'L' : 'M'}${xAt(p.x)},${420 - p.y / maxY * 350}`).join(' ')); path.setAttribute('fill', 'none'); path.setAttribute('stroke', seriesColor(series.kind)); path.setAttribute('stroke-width', '3'); svg.append(path);
       }
       const step = Math.max(1, Math.ceil((data.max - data.min) / 5)), first = Math.ceil(data.min / step) * step;
       const ticks = precision.value === 'date' ? Array.from({ length: 6 }, (_, i) => data.min + (data.max - data.min) * i / 5)
@@ -2423,10 +2523,10 @@ $('event-density').onclick = () => {
         y.setAttribute('x', '5'); y.setAttribute('y', String(420 - i * 70)); y.textContent = (maxY * i / 5).toPrecision(2); svg.append(y);
       }
       const axis = document.createElementNS(ns, 'text'); axis.setAttribute('x', '300'); axis.setAttribute('y', '485'); axis.textContent = 'Хронология · плотность, 1/год'; svg.append(axis); chart.append(svg);
-      inspectAxis(svg, 85, 860, fraction => {
-        const x = data.min + fraction * (data.max - data.min);
-        return formatDate(precision.value === 'date' ? chronologyDate(x) : { year: Math.round(x) }, precision.value === 'year', project.calendar);
-      });
+      inspectChart(svg,data.series.flatMap(series=>series.points.map(p=>({
+        x:xAt(p.x),y:420-p.y/maxY*350,color:seriesColor(series.kind),
+        label:(series.kind==='birth'?'Рождения':'Смерти')+'  '+(precision.value==='date'?formatDate(chronologyDate(p.x),false,project.calendar):p.x.toLocaleString('ru',{maximumFractionDigits:2}))+' — '+p.y.toLocaleString('ru',{maximumSignificantDigits:4})+' 1/год'
+      }))));
     }
     const rows=document.createElement('div'); rows.className='density-samples'; chart.append(rows);
     appendPeoplePages(rows,[...data.samples].sort((a,b)=>a.x-b.x),sample=>sample.id,
@@ -2479,7 +2579,13 @@ function portraitEditor(personId: string, back: () => void = closeDialog): void 
 }
 
 function openFan(id:string) {
-  renderFan(showDialog('Веер предков'),project,id,personLabel,id=>jumpToPerson(id,true,true),openFan);
+  const body=showDialog('Веер предков');
+  const trigger=filterButtons.find(b=>b.dataset.filter==='fan')!;
+  trigger.setAttribute('aria-expanded','true');
+  dialogCleanup=()=>trigger.setAttribute('aria-expanded','false');
+  renderFan(body,project,id,personLabel,id=>jumpToPerson(id,true,true),openFan);
+  body.querySelector('.history-tools')!.append(button('К дереву',closeDialog));
+  dialog.scrollTop=0;
 }
 
 function reviewSiblings(review:ReturnType<typeof siblingReview>) {

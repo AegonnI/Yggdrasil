@@ -1,6 +1,7 @@
 import { cp, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
 import electronPath from 'electron';
 
 if (process.platform !== 'win32' || process.arch !== 'x64') {
@@ -16,6 +17,9 @@ await cp(dirname(electronPath), output, {
   filter: source => !source.endsWith('default_app.asar'),
 });
 await rename(join(output, 'electron.exe'), join(output, 'Yggdrasil.exe'));
+execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',
+  join(root,'scripts','windows-icon.ps1'),'-Executable',join(output,'Yggdrasil.exe'),'-Icon',join(root,'assets','yggdrasil.ico')],
+  {windowsHide:true,stdio:'inherit'});
 const app = join(output, 'resources', 'app');
 await mkdir(app, { recursive: true });
 for (const file of ['dist', 'index.html', 'styles.css', 'world-map.svg', 'assets']) {

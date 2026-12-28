@@ -33,15 +33,62 @@ export function siblingReview(project: Project, visible: Set<string>) {
   return { families, people };
 }
 
-export function fanSlots(project: Project, root: string, depth=5) {
-  const parents=parentsOf(project);
-  const slots: {id?:string; level:number; position:number}[]=[{id:root,level:0,position:0}];
-  for (const slot of slots) {
-    if (!slot.id || slot.level>=Math.min(7,depth)) continue;
-    const ids=parents.get(slot.id) ?? [];
-    for (let i=0;i<2;i++) slots.push({id:ids[i],level:slot.level+1,position:slot.position*2+i});
+interface FanSlot {
+  id?:string; level:number; start:number; span:number; weight:number; first?:number;
+}
+
+// Longest path through the ancestor DAG, without recursively unfolding shared branches.
+export function fanLayout(project: Project, root: string) {
+  const parents=parentsOf(project), pending=new Map<string,number>(), reachable=new Set([root]);
+  for(const id of reachable) for(const parent of parents.get(id) ?? []) {
+    reachable.add(parent);
+    pending.set(parent,(pending.get(parent) ?? 0)+1);
   }
-  return slots;
+  const queue=[root], levels=new Map([[root,0]]), paths=new Map([[root,1]]);
+  let maximum=1, occurrences=0;
+  for(const id of queue) {
+    const level=levels.get(id)!;
+    maximum=Math.max(maximum,level);
+    occurrences+=paths.get(id)!;
+    for(const parent of parents.get(id) ?? []) {
+      levels.set(parent,Math.max(level+1,levels.get(parent) ?? 0));
+      paths.set(parent,(paths.get(parent) ?? 0)+paths.get(id)!);
+      pending.set(parent,pending.get(parent)!-1);
+      if(!pending.get(parent)) queue.push(parent);
+    }
+  }
+  // With severe pedigree collapse repeated sectors remain selectable, but their
+  // ancestors are expanded once at the deepest occurrence. No generation is lost.
+  const share=occurrences>Math.max(4000,4*reachable.size);
+  function slots(depth=maximum) {
+    const result:FanSlot[]=[{id:root,level:0,start:0,span:1,weight:1}];
+    const expanded=new Set<string>();
+    for(const slot of result) {
+      if(!slot.id || slot.level>=Math.min(depth,maximum))continue;
+      if(share && (expanded.has(slot.id) || slot.level!==levels.get(slot.id)))continue;
+      expanded.add(slot.id);
+      const ids=parents.get(slot.id) ?? [];
+      slot.first=result.length;
+      for(let i=0;i<2;i++)result.push({id:ids[i],level:slot.level+1,start:0,span:0,weight:1});
+    }
+    // Allocate angular space by leaves. A single known line no longer halves at every ring.
+    for(let i=result.length-1;i>=0;i--) {
+      const slot=result[i]!;
+      if(slot.first!==undefined)slot.weight=result[slot.first]!.weight+result[slot.first+1]!.weight;
+    }
+    for(const slot of result) if(slot.first!==undefined) {
+      const a=result[slot.first]!,b=result[slot.first+1]!;
+      // Keep the two parental halves balanced, then weight by descendants of each sector.
+      a.start=slot.start;a.span=slot.level===0?0.5:slot.span*a.weight/slot.weight;
+      b.start=a.start+a.span;b.span=slot.span-a.span;
+    }
+    return result;
+  }
+  return {maximum,slots};
+}
+
+export function fanSlots(project:Project,root:string,depth?:number) {
+  return fanLayout(project,root).slots(depth);
 }
 
 export function branch(project: Project, root: string, mode: string) {

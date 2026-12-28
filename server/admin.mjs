@@ -113,6 +113,7 @@ async function recentLog() {
 const web=join(root,'server','web');
 const service=createServer({ maxHeaderSize:12*1024 },endpoint(async(req,res,url)=>{
   if (req.headers.host!==`127.0.0.1:${adminPort}`) throw new HttpError(403,'Панель доступна по локальному адресу.');
+  if (req.method==='GET' && url.pathname==='/assets/yggdrasil.svg') return file(req,res,join(root,'assets','yggdrasil.svg'));
   if (req.method==='GET' && url.pathname==='/') return file(req,res,join(web,'admin.html'));
   if (req.method==='GET' && ['/admin.js','/shell.css'].includes(url.pathname)) return file(req,res,join(web,url.pathname.slice(1)));
   if (!tokenMatches(req.headers.authorization,`Bearer ${authorization}`)) throw new HttpError(401,'Откройте админку через launcher.');

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 if (process.platform!=='win32' || process.arch!=='x64') throw new Error('Сборка рассчитана на Windows x64.');
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
-const application=JSON.parse(await readFile(join(root,'package.json'),'utf8')).version, version='0.0.4.6';
+const application=JSON.parse(await readFile(join(root,'package.json'),'utf8')).version, version='0.0.4.7';
 const output=join(root,'release',`Yggdrasil-${application}-server${version}-win-x64-${Date.now()}`);
 const server=join(output,'Server'), admin=join(output,'Admin');
 const ffmpeg=process.env.YGG_FFMPEG ?? execFileSync('where.exe',['ffmpeg.exe'],{encoding:'utf8'}).trim().split(/\r?\n/)[0];
@@ -20,6 +20,7 @@ for (const part of [server,admin]) {
   await cp(join(root,'server','web','shell.css'),join(part,'server','web','shell.css'));
 }
 for (const file of ['index.html','styles.css','world-map.svg','assets']) await cp(join(root,file),join(server,file),{ recursive:true });
+await cp(join(root,'assets','yggdrasil.svg'),join(admin,'assets','yggdrasil.svg'));
 await mkdir(join(server,'runtime'),{ recursive:true });
 await cp(process.execPath,join(server,'runtime','node.exe'));
 await cp(ffmpeg,join(server,'runtime','ffmpeg.exe'));

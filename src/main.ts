@@ -91,7 +91,7 @@ app.whenReady().then(async () => {
   const recoveryDirectory = join(app.getPath('userData'), 'recovery');
   recovery = new RecoveryStore(recoveryDirectory);
   window = new BrowserWindow({ width: 1440, height: 920, minWidth: 1000, minHeight: 650,
-    title: 'Иггдрасиль', backgroundColor: '#1c1c1c', show: !process.env.YGG_SMOKE,
+    icon: join(here, '..', 'assets', 'yggdrasil.ico'), title: 'Иггдрасиль', backgroundColor: '#1c1c1c', show: !process.env.YGG_SMOKE,
     webPreferences: { preload: join(here, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false,
       backgroundThrottling: !process.env.YGG_SMOKE, offscreen: !!process.env.YGG_SMOKE } });
   window.webContents.session.webRequest.onBeforeSendHeaders({ urls: ['https://tile.openstreetmap.org/*'] }, (details, callback) => {

@@ -60,7 +60,7 @@ header, footer, .inspector { background: #242424; border-color: #38383e; }
 .workspace { background: #1c1c1c; }
 button { color: #dadada; background: #292a30; border-color: #424249; }
 button:hover { background: #37352e; }
-.primary, .mark { background: #e0bf58; color: #232015; border-color: #e0bf58; }
+.primary { background: #e0bf58; color: #232015; border-color: #e0bf58; }
 .primary:hover { background: #f3d371; }
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline-color: #e0bf58; }
 small, .intro, .help, #no-selection, .empty p, footer { color: #a9a698; }
@@ -302,7 +302,7 @@ body[data-font=bold] { --ui-face:'Segoe UI Semibold','Segoe UI',sans-serif; font
 body[data-font=pt-serif] { --ui-face:'PT Serif',Georgia,serif }
 body:is([data-font=bold],[data-font=pt-serif]),
 body:is([data-font=bold],[data-font=pt-serif]) :is(.brand strong,.mark,.seed,h1,h2,.info-button,#biography-sheet,.calendar-chart text,.pin-card) { font-family:var(--ui-face) }
-.mark { display:grid;place-items:center;line-height:1;padding-top:3px }
+.mark { display:grid;place-items:center;line-height:1;background:none }
 .mark:has(#holiday-logo) { position:relative }
 #holiday-logo { position:absolute; width:39px; height:auto; top:-18px; left:1px; pointer-events:none; transform:rotate(-8deg); }
 #holiday-snowfall { position:absolute; inset:0; pointer-events:none; }
@@ -313,12 +313,6 @@ body:is([data-font=bold],[data-font=pt-serif]) :is(.brand strong,.mark,.seed,h1,
 #family-proposal-status { color:#e0bf58; }
 #tree-search { display:grid;place-items:center;padding:7px 10px }
 #preferences-panel { max-height:80vh;overflow:auto }
-#name-columns { display:flex;align-items:flex-end;gap:4px;overflow-x:auto;padding:8px 0;scrollbar-color:#897a50 #292929 }
-#name-columns button { flex:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;min-width:50px;height:128px;padding:4px;background:transparent;border:0 }
-#name-columns i { width:24px;min-height:2px;background:#ae9757;border-radius:4px 4px 0 0 }
-#name-columns button:is(:hover,:focus) i { background:#ffda68 }
-#name-columns span { font-size:11px }
-#name-readout,.calendar-chart + output { display:block;min-height:1.6em;color:#e0bf58 }
 
 .atlas { position:relative;height:clamp(240px,55vh,620px);overflow:hidden;background:#243e4b;border-radius:8px;isolation:isolate;touch-action:none;cursor:grab }
 .atlas:active { cursor:grabbing }
@@ -395,7 +389,7 @@ button.relative-card:hover { border-color:#ffda68 }
 #dialog-body #house-shares svg { width:min(68vh,100%); padding:4%; overflow:visible }
 #house-shares svg { overflow:visible }
 #house-shares svg > * { transform-origin:0 0; transition:transform .12s,filter .12s }
-#house-shares .highlight { transform:scale(1.045); filter:brightness(1.32); stroke:#fff9; stroke-width:.6 }
+#house-shares .highlight { filter:brightness(1.32); stroke:#fff9; stroke-width:.6 }
 .frequency-table { width:100%; text-align:left; border-spacing:8px }
 .frequency-table meter { width:70% }
 .house-plane { position:relative; height:200px; margin:14px 12px 20px; border-radius:6px; background:linear-gradient(to bottom,white,transparent 50%,black),linear-gradient(to right,red,yellow,lime,cyan,blue,magenta,red) }
@@ -440,9 +434,6 @@ button.relative-card:hover { border-color:#ffda68 }
   .gallery-matches button { flex-shrink:0; max-width:85% }
 }
 
-.sex-list { display:flex; align-items:center; gap:6px; flex-wrap:wrap }
-.sex-list select { flex:1 1 124px; min-width:0; margin:0 }
-.sex-list button { flex:1 1 112px; padding-inline:6px }
 #stats-generations .bar-row { grid-template-columns:minmax(0,1.9fr) minmax(30px,1fr) 30px; padding:7px; margin:4px 0 }
 #stats-generations .bar-row > span:first-child { white-space:normal; line-height:1.45 }
 #event-histogram { display:flex; align-items:stretch; overflow-x:auto; margin:8px 0 16px; padding:4px 0; gap:2px }
@@ -500,4 +491,57 @@ body[data-interface=horizontal] .tools #relative-links button { width:auto; max-
   body:has(#print-book) > :not(#print-book),dialog::backdrop { display:none!important }
   #print-book { display:block!important; max-width:none; padding:0; margin:0; background:white }
   #print-book .book-cover { break-before:auto; break-after:page; min-height:215mm }
+}
+
+.tree-filters svg { display:none; width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round }
+.tree-filters.compact button { display:grid; place-items:center; width:36px; height:36px; padding:0 }
+.tree-filters.compact button span { display:none }
+.tree-filters.compact svg { display:block }
+.tree-filters.compact [data-filter=all] svg { width:24px; height:24px }
+.tree-filters [data-filter=all][aria-pressed=true] image { filter:brightness(.18) }
+.tree-filters [data-filter=fan][aria-expanded=true] { border-color:#e0bf58; color:#e0bf58 }
+.tree-filters button:focus-visible { outline:2px solid #ffe493; outline-offset:-2px }
+.projection-tip,.point-value { position:absolute; z-index:4; pointer-events:none; background:#151515; color:#ffe49b; padding:6px 10px; border:1px solid #75633b; border-radius:6px; font-size:14px; max-width:100%; overflow-wrap:anywhere }
+.projection-tip { top:100%; white-space:nowrap; font-size:13px }
+.chart-frame { position:relative }
+.chart-frame svg { display:block; min-height:0; max-height:56vh }
+.chart-frame .point-marker { fill:#ffda68; stroke:#161616; stroke-width:1.5; vector-effect:non-scaling-stroke; pointer-events:none }
+#parent-style { width:auto }
+#open-names,#open-frequency { display:block; width:100%; margin:0 0 6px; text-align:left }
+#editor-dialog:has(#dialog-body #name-columns) { width:95vw; max-width:95vw }
+#name-columns { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:6px 16px; margin:12px 0; align-items:stretch }
+#name-columns button { min-width:0; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:5px 12px; align-items:start; text-align:left; padding:5px 10px; background:#2c2c2e; border-color:transparent; font-size:14px; white-space:normal; overflow-wrap:anywhere }
+#name-columns button:is(:hover,:focus-visible) { border-color:#deb958 }
+#name-columns b { font-variant-numeric:tabular-nums; color:#f0d47a }
+#name-columns i { grid-column:1/-1; height:5px; background:#c9a856; align-self:end; min-width:1px }
+.parent-samples > div:has(.age-pair) { display:grid; grid-auto-rows:1fr; gap:8px }
+.age-pair { display:grid; grid-template-columns:6em minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:8px; padding:4px 10px; background:linear-gradient(105deg,color-mix(in srgb,var(--first) 30%,#222) 25%, color-mix(in srgb,var(--second) 30%,#222) 75%) padding-box,linear-gradient(105deg,var(--first),var(--second)) border-box; border:2px solid transparent; border-radius:10px; color:#eee }
+.age-pair strong { color:#ffe69f; font-size:14px }
+.age-pair button { display:block; width:100%; height:100%; white-space:normal; overflow-wrap:anywhere; text-align:left; padding:6px; font-size:15px; border:0; background:transparent; color:white }
+.age-pair button:is(:hover,:focus-visible) { background:#ffffff18; text-decoration:underline }
+.age-pair small { display:block; margin-top:3px; color:#ececec; font-size:13px }
+@media(max-width:640px) {
+  .age-pair { grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); gap:3px; padding:6px }
+  .age-pair strong { grid-column:1/-1; padding-left:6px }
+  .age-pair button { font-size:14px }
+  .tree-filters.compact button { width:44px }
+}
+
+
+.chart-frame text { font-size:16px }
+@media(max-width:640px) {
+  #parent-chart text { font-size:29px }
+  #parent-chart rect[data-count] + text { font-size:24px }
+  #parent-chart text[x="32"] { font-size:21px }
+  #parent-chart rect[data-count] + text[y="60"] { font-size:22px }
+  .chart-frame svg:not(#parent-chart) text { font-size:18px }
+  #editor-dialog:has(#dialog-body #name-columns) { width:calc(100vw - 16px); max-width:calc(100vw - 16px) }
+}
+
+
+.history-tools .fan-depth { display:flex; align-items:center; gap:7px; color:#d5c59d; white-space:nowrap; font-size:14px }
+.fan-depth input { width:6em; margin:0; padding:8px; font-size:14px }
+@media(max-width:640px) {
+  .history-tools .fan-depth { flex:1 1 100% }
+  .ancestor-fan { height:min(54vh,100vw) }
 }
