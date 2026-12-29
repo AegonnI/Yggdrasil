@@ -41,7 +41,7 @@ export async function commitTemporaryFile(temp: string, path: string, verify: ()
   }
 }
 
-async function saveContents(path: string, contents: string, expected: string | undefined): Promise<string> {
+async function saveContents(path: string, contents: string, expected: string | undefined, guard?: () => Promise<void>): Promise<string> {
   const current = await readOptional(path);
   if (current !== expected) throw new Error('Файл изменён другим приложением. Сохраните отдельную копию через «Сохранить как».');
   const temp = `${path}.${randomUUID()}.tmp`;
@@ -50,19 +50,20 @@ async function saveContents(path: string, contents: string, expected: string | u
     try { await file.writeFile(contents, 'utf8'); await file.sync(); } finally { await file.close(); }
     if (current !== undefined) await backup(path, current);
     await commitTemporaryFile(temp, path, async () => {
+      await guard?.();
       if (await readOptional(path) !== current) throw new Error('Файл изменился во время сохранения. Исходный файл не заменён.');
     });
     return contents;
   } finally { await unlink(temp).catch(() => {}); }
 }
 
-export async function saveProject(path: string, project: Project, expected: string | undefined, knownMedia?: ReadonlyMap<string,string>): Promise<string> {
+export async function saveProject(path: string, project: Project, expected: string | undefined, knownMedia?: ReadonlyMap<string,string>, guard?: () => Promise<void>): Promise<string> {
   // Capture the validated state at the caller's request, before waiting behind
   // another save. A failed operation must not poison subsequent saves.
   const contents = encode(project, knownMedia), absolute = resolve(path);
   const key = process.platform === 'win32' ? absolute.toLowerCase() : absolute;
   const previous = saveQueues.get(key);
-  const result = (previous ? previous.catch(() => {}) : Promise.resolve()).then(() => saveContents(absolute, contents, expected));
+  const result = (previous ? previous.catch(() => {}) : Promise.resolve()).then(() => saveContents(absolute, contents, expected, guard));
   saveQueues.set(key, result);
   try { return await result; } finally { if (saveQueues.get(key) === result) saveQueues.delete(key); }
 }

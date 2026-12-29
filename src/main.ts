@@ -2,7 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, basename } from 'node:path';
 import { writeFile } from 'node:fs/promises';
-import { mkdirSync, appendFileSync } from 'node:fs';
+import { mkdirSync, appendFileSync, existsSync } from 'node:fs';
 import { loadProject, readOptional, saveProject } from './storage.js';
 import type { Place, Project, View } from './domain.js';
 import { restoreSnapshot, type Snapshot } from './snapshot.js';
@@ -72,6 +72,9 @@ async function recoverRenderer(unresponsive = false): Promise<void> {
   } finally { restoring = false; }
 }
 
+function assertNoAgentWrite(path: string) {
+  if (existsSync(path + '.mcp.lock')) throw new Error('Идёт запись MCP. Повторите после её завершения.');
+}
 async function save(project: Project, saveAs = false) {
   let path = currentPath;
   if (!path || saveAs) {
@@ -79,6 +82,7 @@ async function save(project: Project, saveAs = false) {
     if (result.canceled || !result.filePath) return null;
     path = result.filePath;
   }
+  assertNoAgentWrite(path);
   const expected = path === currentPath ? original : await readOptional(path);
   const saved = await saveProject(path, project, expected, new Map(latest?.media.map(image => [image.id,image.dataUrl])));
   currentPath = path; original = saved;
@@ -199,6 +203,7 @@ app.whenReady().then(async () => {
         path = result.canceled ? undefined : result.filePaths[0];
         if (!path) return null;
       }
+      assertNoAgentWrite(path);
       const loaded = await loadProject(path);
       await recovery.clear(); recovery = new RecoveryStore(recoveryDirectory);
       latest = loaded.project; recoveryVersion++; writtenVersion = recoveryVersion;

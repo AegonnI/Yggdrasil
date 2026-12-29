@@ -9,7 +9,7 @@ import type { DateEstimates } from './experimental-dates.js';
 import { cardDateParts, cardStyle, displayName } from './presentation.js';
 import { automaticSuffixes } from './naming.js';
 import { PortraitCache } from './portrait-cache.js';
-import { SpatialIndex, type Bounds } from './spatial-index.js';
+import { SpatialIndex, intersects, type Bounds } from './spatial-index.js';
 import { cardMotion, edgeGrowth, flexBetweenCards, growthTimes, GROWTH_MS, MOTION_MARGIN, transformCardPoint, type CardMotion } from './tree-animation.js';
 export interface CanvasCallbacks {
   dismiss?(): void; select(id?: string): void; edit(): void; anchor?(box?: CardBox): void; cameraChanged(): void;
@@ -23,6 +23,11 @@ export interface CanvasCallbacks {
 }
 type ScreenPoint = { x: number; y: number };
 interface CardEntry extends Bounds { person: Person; box: CardBox; order: number }
+interface OverviewPaths extends Bounds {
+  selected: string | undefined;
+  lineage: Path2D;
+  marriages: Path2D;
+}
 interface EdgeEntry extends Bounds { edge: EdgePath; order: number }
 interface MotionFrame {
   elapsed: number;
@@ -122,7 +127,7 @@ export class TreeCanvas {
     }
     const edges=edgePaths(projected,visible,boxes).map(edgeEntry);
     const byEdge=new Map(edges.map(entry=>[entry.edge.id,entry]));
-    return {projected,edges,byEdge,byId,boxes,cards:new SpatialIndex(cards),edgeIndex:new SpatialIndex(edges)};
+    return {projected,edges,byEdge,byId,boxes,overview:undefined as OverviewPaths | undefined, previousArea:undefined as Bounds | undefined,cards:new SpatialIndex(cards),edgeIndex:new SpatialIndex(edges)};
   }
   private routes() {
     const {project,visible}=this.scene();
@@ -132,6 +137,34 @@ export class TreeCanvas {
     const cards=geometry.cards.find(area), edges=geometry.edgeIndex.find(area);
     cards.sort((a,b)=>a.order-b.order); edges.sort((a,b)=>a.order-b.order);
     return { cards, edges };
+  }
+  // The paths belong to this layout, in world coordinates. Pan and zoom
+  // change only the canvas transform. Keep just one overscanned viewport.
+  private overviewItems(area: Bounds, geometry: ReturnType<TreeCanvas['buildGeometry']>, zoom: number) {
+    const previous = geometry.previousArea;
+    geometry.previousArea = area;
+    let paths = geometry.overview;
+    if (!paths || paths.selected !== this.selectedEdge || area.left < paths.left || area.right > paths.right ||
+        area.top < paths.top || area.bottom > paths.bottom) {
+      // A large jump will miss the buffer again. Avoid preparing offscreen
+      // routes until camera movement is small enough to reuse them.
+      const margin = 96 / zoom;
+      const pad = previous && (Math.abs(previous.left-area.left)>margin ||
+        Math.abs(previous.top-area.top)>margin) ? 0 : margin;
+      paths = { left:area.left-pad, right:area.right+pad, top:area.top-pad, bottom:area.bottom+pad,
+        selected:this.selectedEdge, lineage:new Path2D(), marriages:new Path2D() };
+      const entries = geometry.edgeIndex.find(paths).sort((a,b)=>a.order-b.order);
+      for (const {edge} of entries) {
+        if (edge.id === this.selectedEdge) continue;
+        const path = edge.marriage ? paths.marriages : paths.lineage;
+        path.moveTo(...edge.points[0]!);
+        for (let i=1;i<edge.points.length;i++) path.lineTo(...edge.points[i]!);
+      }
+      geometry.overview = paths;
+    }
+    const selected = geometry.byEdge.get(this.selectedEdge ?? '');
+    const cards = geometry.cards.find(area).sort((a,b)=>a.order-b.order);
+    return {cards, edges:selected && intersects(selected,area) ? [selected] : []};
   }
   private lastFrame = 0;
   private motionProject?: Project;
@@ -458,7 +491,8 @@ export class TreeCanvas {
     this.prepareLightning(geometry,now,overview);
     const left=-c.x/c.zoom-margin, right=(w-c.x)/c.zoom+margin, top=-c.y/c.zoom-margin;
     const bottom=(h-c.y)/c.zoom+margin+(hats ? CARD_H/2 : 0);
-    const {cards,edges}=this.itemsIn({left,right,top,bottom},geometry);
+    const area = {left,right,top,bottom};
+    const {cards,edges}=overview ? this.overviewItems(area,geometry,c.zoom) : this.itemsIn(area,geometry);
     if ((motion || this.lightning) && (cards.length || edges.length)) this.request();
     const active=geometry.byEdge.get(this.selectedEdge ?? '')?.edge;
     const selectedId=this.selected();
@@ -471,15 +505,8 @@ export class TreeCanvas {
     } else this.callbacks.anchor?.();
     if (overview) {
       ctx.lineWidth=.75/c.zoom;
-      for (const marriage of [false,true]) {
-        ctx.strokeStyle=marriage?'#81734d88':'#c5ad5b75'; ctx.beginPath();
-        for (const {edge} of edges) {
-          if (edge.marriage!==marriage || edge.id===this.selectedEdge) continue;
-          const [first,...points]=edge.points; ctx.moveTo(...first!);
-          for (const point of points) ctx.lineTo(...point);
-        }
-        ctx.stroke();
-      }
+      ctx.strokeStyle='#c5ad5b75'; ctx.stroke(geometry.overview!.lineage);
+      ctx.strokeStyle='#81734d88'; ctx.stroke(geometry.overview!.marriages);
     }
     for (const bounds of edges) {
       const highlight = bounds.edge.id === this.selectedEdge;

@@ -25,6 +25,17 @@ await mkdir(app, { recursive: true });
 for (const file of ['dist', 'index.html', 'styles.css', 'world-map.svg', 'assets']) {
   await cp(join(root, file), join(app, file), { recursive: true });
 }
+await cp(join(root,'scripts','mcp-owner.ps1'),join(app,'dist','mcp','owner.ps1'));
+const guide = await readFile(join(root,'docs','MCP.md'),'utf8');
+await writeFile(join(output,'MCP.md'), guide);
+const toml = guide.replaceAll('\r\n','\n').split('```toml\n')[1].split('```')[0];
+await writeFile(join(output,'codex-mcp.example.toml'),toml);
+for (const write of [false,true]) {
+  const cmd = ['@echo off','setlocal','set "ELECTRON_RUN_AS_NODE=1"',
+    '"%~dp0Yggdrasil.exe" "%~dp0resources\\app\\dist\\mcp\\stdio.js"' + (write?' --write':''),
+    'exit /b %errorlevel%',''].join('\r\n');
+  await writeFile(join(output,write?'MCP-write.cmd':'MCP.cmd'),cmd,'ascii');
+}
 await writeFile(join(app, 'package.json'), JSON.stringify({
   name: manifest.name, productName: 'Иггдрасиль', version: manifest.version,
   type: 'module', main: 'dist/main.js',
@@ -33,6 +44,7 @@ await writeFile(join(output, 'Прочитайте.txt'), '\ufeff' + [
   'Иггдрасиль — переносная версия для Windows 11 x64',
   '',
   'Откройте Yggdrasil.exe. Установка и Node.js не нужны.',
+  'Локальный MCP для ИИ запускается отдельно. См. MCP.md.',
   'Переносите всю папку целиком: EXE нужны соседние файлы.',
   'Расположите приложение в папке, доступной для записи.',
   'Служебные данные создаются в папке data рядом с EXE.',

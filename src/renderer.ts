@@ -1026,7 +1026,7 @@ $('house-lists').onclick = () => {
   }));
 };
 $('tree-search').onclick = () => {
-  if (commitQuick() && commitForm()) showPeople('Поиск по дереву', project.people.map(p => p.id));
+  if (commitQuick() && commitForm()) showPeople('Поиск по дереву');
 };
 for (const key of ['yearsOnly', 'showPatronymic', 'showSuffix', 'showMarriages'] as const) input(key).addEventListener('change', () => changeAppearance(() => { project.view.settings[key] = input(key).checked; }, false));
 $('suffix-scope').onchange = () => changeAppearance(() => { project.view.settings.suffixScope = $<HTMLSelectElement>('suffix-scope').value as 'house' | 'project' | 'visible'; });
@@ -1231,10 +1231,10 @@ $('edit-pet-owners').onclick = () => {
   dialogHasDraft=()=>JSON.stringify(person.pet)!==JSON.stringify(draft);
   renderHistory();
 };
-function personLabel(p: Person, numbered = true): string {
+function personLabel(p: Person, numbered = true, position?: number): string {
   const settings = project.view.settings;
   const name = displayName(p, numbered ? settings : { ...settings, showSuffix: false }, numbered ? getSuffixes().get(p.id) : '')
-    || `Карточка ${project.people.indexOf(p) + 1} (без имени)`;
+    || `Карточка ${(position ?? project.people.indexOf(p)) + 1} (без имени)`;
   return [name, formatDate(p.birth, project.view.settings.yearsOnly, project.calendar), houseById.get(p.houseId ?? '')?.name].filter(Boolean).join(' · ');
 }
 const normalizePersonQuery = (value: string) => value.normalize('NFKC').toLocaleLowerCase('ru').trim().replaceAll('ё', 'е').replace(/\s+/g, ' ');
@@ -1713,29 +1713,43 @@ function filterPersonRows(rows: HTMLElement) {
   };
   return { controls: filters.root, empty, apply };
 }
-function showPeople(title: string, ids: string[]): void {
+function showPeople(title: string, ids?: string[]): void {
   const body = showDialog(title), search = document.createElement('input'), list = document.createElement('div');
   search.type = 'search'; search.placeholder = 'Найти в результатах'; search.setAttribute('aria-label', 'Поиск карточки');
   const filters = personFilters(project.houses, project.calendar.mode === 'fantasy', () => render());
-  const byId = new Map(project.people.map(p => [p.id, p]));
-  const labels = new Map<string, string>();
-  const labelFor = (person: Person) => {
-    let label=labels.get(person.id);
-    if (label===undefined) { label=personLabel(person); labels.set(person.id,label); }
-    return label;
+  // The modal owns a snapshot. Reopening after an edit builds fresh labels.
+  const positions = new Map<string, number>();
+  if (ids) project.people.forEach((p,i) => positions.set(p.id,i));
+  const count = ids?.length ?? project.people.length;
+  const terms: string[] = [];
+  dialogCleanup = () => { terms.length = 0; positions.clear(); };
+  const matches = (person: Person, index: number, query: string) => {
+    if (!query) return true;
+    if (terms[index] === undefined) {
+      const plain = personLabel(person,false,index);
+      const suffix = project.view.settings.showSuffix &&
+        (person.suffixMode === 'manual' ? person.names.suffix : getSuffixes().get(person.id));
+      const numbered = suffix ? personLabel(person,true,index) : plain;
+      terms[index] = normalizePersonQuery(plain) +
+        (numbered === plain ? '' : '\0' + normalizePersonQuery(numbered));
+    }
+    return terms[index]!.includes(query);
   };
   let offset=0;
   const more=button('Показать ещё', () => appendPage());
   const appendPage = () => {
     const term=normalizePersonQuery(search.value), batch=document.createDocumentFragment();
+    const filtered=filters.active();
     let shown=0;
-    while (offset<ids.length && shown<300) {
-      const id=ids[offset++]!, p=byId.get(id);
-      if (!p || !filters.matches(p) || !matchesPerson(p,term)) continue;
-      const row=button(labelFor(p),()=>{ $('stats-panel').hidden=true; jumpToPerson(id,true); });
+    while (offset<count && shown<300) {
+      const index=ids ? positions.get(ids[offset++]!) : offset++;
+      if (index === undefined) continue;
+      const p=project.people[index]!;
+      if ((filtered && !filters.matches(p)) || !matches(p,index,term)) continue;
+      const row=button(personLabel(p,true,index),()=>{ $('stats-panel').hidden=true; jumpToPerson(p.id,true); });
       houseColor(row,p); row.className='person-result'; batch.append(row); shown++;
     }
-    list.append(batch); more.hidden=offset>=ids.length;
+    list.append(batch); more.hidden=offset>=count;
     if (!list.childElementCount) list.textContent='Карточки не найдены.';
   };
   const render = () => {

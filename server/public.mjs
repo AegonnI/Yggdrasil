@@ -27,7 +27,7 @@ const html=schema.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/,'')
   .replace('<link rel="stylesheet" href="styles.css">','<link rel="stylesheet" href="styles.css">\n  <link rel="stylesheet" href="/server/web/mobile.css">')
   .replace('src="dist/renderer.js"','src="/server/web/bridge.js"')
   .replace('>Моё семейное дерево</span>','>Family</span>')
-  .replace('Локальный проект · 0.9.9','Иггдрасиль · 0.9.9 / сервер 0.0.4.7');
+  .replace(/Локальный проект · [0-9.]+/,'Иггдрасиль · 0.9.10 / сервер 0.0.4.8');
 const guests=new Set(['waiting','revoked']);
 const authCookie='ygg_family';
 let uploading=false, closing=false;
@@ -56,7 +56,7 @@ const service=createServer({ maxHeaderSize:16*1024, headersTimeout:12_000, reque
   requestLimiter(req.socket.remoteAddress);
   const member=store.session(credentials(req));
   if (open && path==='/assets/yggdrasil.svg') return file(req,res,join(root,'assets','yggdrasil.svg'));
-  if (open && path==='/health') return send(res,200,{ alive:true,application:'0.9.9',server:'0.0.4.7' });
+  if (open && path==='/health') return send(res,200,{ alive:true,application:'0.9.10',server:'0.0.4.8' });
   if (open && path==='/') return file(req,res,join(site,'login.html'));
   if (open && path==='/api/session') return send(res,200,status(member));
   if (!open) {

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 if (process.platform!=='win32' || process.arch!=='x64') throw new Error('Сборка рассчитана на Windows x64.');
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
-const application=JSON.parse(await readFile(join(root,'package.json'),'utf8')).version, version='0.0.4.7';
+const application=JSON.parse(await readFile(join(root,'package.json'),'utf8')).version, version='0.0.4.8';
 const output=join(root,'release',`Yggdrasil-${application}-server${version}-win-x64-${Date.now()}`);
 const server=join(output,'Server'), admin=join(output,'Admin');
 const ffmpeg=process.env.YGG_FFMPEG ?? execFileSync('where.exe',['ffmpeg.exe'],{encoding:'utf8'}).trim().split(/\r?\n/)[0];
@@ -15,7 +15,7 @@ const manifest=JSON.stringify({ private:true,type:'module',version,application }
 for (const part of [server,admin]) {
   await mkdir(join(part,'server','web'),{ recursive:true });
   await writeFile(join(part,'package.json'),manifest);
-  await cp(join(root,'dist'),join(part,'dist'),{ recursive:true,filter:path=>!['main.js','preload.cjs'].includes(basename(path)) });
+  await cp(join(root,'dist'),join(part,'dist'),{ recursive:true,filter:path=>!['main.js','preload.cjs','mcp'].includes(basename(path)) });
   for (const file of ['model.mjs','store.mjs','photos.mjs','http.mjs']) await cp(join(root,'server',file),join(part,'server',file));
   await cp(join(root,'server','web','shell.css'),join(part,'server','web','shell.css'));
 }
