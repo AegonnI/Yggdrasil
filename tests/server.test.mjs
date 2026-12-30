@@ -123,6 +123,16 @@ test('family server moderates access and revisions, preserves the exact photo, a
       edit(project);
       return (await ok(publicSite('/api/proposals',{cookie,data:{project,revision,pendingVersion}}))).json();
     }
+    const animations=[];
+    for(const motion of ['gif','webm']){
+      const path=join(directory,'sample.'+motion);
+      execFileSync(ffmpeg,['-v','error','-f','lavfi','-i','testsrc2=size=128x96:rate=5','-t','2','-threads','1',...(motion==='webm'?['-c:v','libvpx-vp9']:[]),path],{windowsHide:true});
+      const bytes=await readFile(path);
+      const {id}=(await ok(publicSite('/api/photos',{cookie:a,bytes}))).json();
+      const url='/api/media/'+id+'/motion';
+      assert.equal((await publicSite(url,{cookie:b})).code,404);
+      animations.push({id,motion,url,bytes});
+    }
     const documentImage=(await ok(publicSite('/api/photos',{cookie:a,bytes:png}))).json();
     const documentUrl='/api/media/'+documentImage.id+'/original';
     const archive={date:{month:6,year:1920,approximate:true},source:'https://example.org/archive'};
@@ -130,6 +140,7 @@ test('family server moderates access and revisions, preserves the exact photo, a
     const firstSubmission=await propose(a,p=>{
       p.people[0].biography='Семейная запись';
       p.media.push({ id:uploaded.id,title:'Оригинал',caption:'',kind:'portrait',personIds:[first],authorIds:[] });
+      for(const {id,motion} of animations)p.media.push({id,motion,title:motion,caption:'',kind:'portrait',personIds:[first],authorIds:[]});
       p.media.push({id:documentImage.id,title:'Письмо',caption:'Текст',kind:'document',personIds:[second],authorIds:[],archive});
       p.people[0].portraitId=uploaded.id;
       p.view.portraits={ [first]:firstFrame };
@@ -148,6 +159,11 @@ test('family server moderates access and revisions, preserves the exact photo, a
     assert.equal(published.people[0].names.family,'Лес'); assert.equal(published.people[0].biography,'Семейная запись');
     assert.notEqual(published.view.treeAnimations,true);
     assert.deepEqual(published.view.portraits[first],firstFrame);
+    for(const {id,motion,url,bytes} of animations){
+      assert.equal(published.media.find(m=>m.id===id).motion,motion);
+      const response=await ok(publicSite(url,{cookie:b}));
+      assert.deepEqual(response.bytes,bytes);
+    }
     assert.deepEqual(published.media.find(m=>m.id===documentImage.id).archive,archive);
     assert.deepEqual((await ok(publicSite(documentUrl,{cookie:b}))).bytes,png);
     const download=await ok(publicSite(original,{cookie:b}));
@@ -239,6 +255,11 @@ test('family server moderates access and revisions, preserves the exact photo, a
         await page.goto(`http://127.0.0.1:${port}/tree`);
         await page.locator('#person-heading').filter({hasText:'Анна'}).waitFor({timeout:8000});
         assert.equal(await page.locator('#project-name').innerText(),'Family');
+        await page.locator('#book').click();
+        await page.getByLabel('Оформление книги').selectOption('news');
+        await page.locator('.newspaper .live-photo:has(video) button').click({timeout:4000});
+        await page.waitForFunction(()=>document.querySelector('.newspaper video')?.currentTime>0.05,null,{timeout:5000});
+        await page.locator('#dialog-close').click();
         await page.locator('#tree-search').click();
         await page.getByRole('searchbox',{name:'Поиск карточки'}).fill('Личное имя в запросе');
         await page.locator('#dialog-close').click();
@@ -267,12 +288,13 @@ test('family server moderates access and revisions, preserves the exact photo, a
           const snow=document.querySelector('#holiday-snowfall').getBoundingClientRect();
           return tree.x===snow.x && tree.y===snow.y && tree.width===snow.width && tree.height===snow.height;
         });
-        const tapCenter=async()=>{
+        const tapFirstCard=async()=>{
+          await phone.screenshot({path:'artifacts/011-mobile-tap.png'});
           const b=await phone.locator('#canvas').boundingBox();
-          await phone.touchscreen.tap(b.x+b.width/2,b.y+b.height/2);
+          await phone.touchscreen.tap(b.x+b.width/2,b.y+b.height*.30);
           assert.equal(await phone.locator('#family-mobile-sheet').isVisible(),false);
         };
-        await tapCenter();
+        await tapFirstCard();
         await phone.locator('#card-biography').waitFor();
         await phone.screenshot({path:'artifacts/094-phone.png'});
         await phone.locator('#card-biography').tap();
@@ -311,7 +333,7 @@ test('family server moderates access and revisions, preserves the exact photo, a
         await phone.screenshot({path:'artifacts/094-stats.png'});
         await phone.locator('#close-stats').tap();
         await phone.locator('#mobile-mode').tap();
-        await tapCenter();
+        await tapFirstCard();
         await phone.locator('#mobile-person').tap();
         await phone.locator('#given').waitFor();
         await phone.screenshot({path:'artifacts/094-edit.png'});
@@ -373,7 +395,7 @@ test('family server moderates access and revisions, preserves the exact photo, a
         await page.locator('#dialog-close').click();await page.locator('#close-stats').click();
         await page.locator('#preferences').click(); await page.locator('#view-mode').check(); await page.locator('#preferences').click();
         assert.equal(await page.locator('.inspector').isVisible(),false);
-        assert.equal(await page.locator('.tools button:visible').count(),5);
+        assert.equal(await page.locator('.tools > button:visible').count(),5);
         await page.locator('#canvas').focus();
         for(const key of ['n','F2','Enter','Tab']) await page.keyboard.press(key);
         assert.equal(await page.locator('#quick-editor').isVisible(),false);
@@ -484,6 +506,17 @@ test('family server moderates access and revisions, preserves the exact photo, a
     }
     await ok(admin('/api/stop',{}));
     await until(async()=> (await admin('/api/status')).json().phase==='stopped');
+    if(process.env.YGG_SYNTHETIC_MEDIA){
+      const path=resolve('artifacts',process.env.YGG_SYNTHETIC_MEDIA,'project.ygg');
+      assert.match(process.env.YGG_SYNTHETIC_MEDIA,/^archive-\d+$/);
+      await ok(admin('/api/import',{path}));
+      const files=await readdir(join(dataDirectory,'photos'));
+      const originals=await Promise.all(files.filter(f=>f.endsWith('.original')).map(f=>readFile(join(dataDirectory,'photos',f))));
+      for(const ext of ['gif','webm']){
+        const input=await readFile(join('artifacts',process.env.YGG_SYNTHETIC_MEDIA,'demo.'+ext));
+        assert.ok(originals.some(x=>x.equals(input)));
+      }
+    }
     assert.match((await ok(admin('/api/log'))).json().log,/Сервер остановлен/);
   } catch (error) { if (stderr) console.error(stderr); throw error; }
   finally {

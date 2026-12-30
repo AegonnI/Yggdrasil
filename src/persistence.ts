@@ -91,6 +91,10 @@ export function validate(data: unknown, knownMedia?: ReadonlyMap<string, string>
       requireValue(date === undefined || (validDate(date) && dateCalendarValid(date, data.calendar)), 'дата изображения');
       requireValue(source === undefined || (typeof source === 'string' && /^https?:\/\//i.test(source) && URL.canParse(source)), 'ссылка на источник');
     }
+    if(m.motion!==undefined){
+      requireValue(['gif','webm'].includes(m.motion) && typeof m.dataUrl==='string' && m.dataUrl.length<=27962100,'движущееся фото');
+      if(!m.dataUrl.startsWith('/api/'))requireValue(typeof m.poster==='string' && /^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(m.poster) && m.poster.length<2000000,'первый кадр');
+    }
     requireValue(typeof m.dataUrl === 'string' && (knownMedia?.get(m.id) === m.dataUrl || /^data:(?:image\/[a-z0-9][a-z0-9.+_-]*|application\/octet-stream);base64,[A-Za-z0-9+/]+={0,2}(?![\s\S])/.test(m.dataUrl)), 'данные изображения');
     for (const ids of [m.personIds, m.authorIds]) requireValue(Array.isArray(ids) && new Set(ids).size === ids.length && ids.every(id => people.has(id)), 'люди на изображении');
     if (m.markers !== undefined) {

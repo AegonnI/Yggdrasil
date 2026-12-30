@@ -5,7 +5,7 @@ import {validate} from '../persistence.js';
 import {label, dateOf} from './read.js';
 import type {Args} from './tools.js';
 
-export function change(p:Project,name:string,a:Args){
+export function change(p:Project,name:string,a:Args,knownMedia?:ReadonlyMap<string,string>){
   const find=(id:unknown)=>{
     const x=p.people.find(person=>person.id===id);
     if(!x)throw Error('PERSON_NOT_FOUND');
@@ -107,6 +107,6 @@ export function change(p:Project,name:string,a:Args){
     }else throw Error('UNKNOWN_TOOL');
   }
   if(!diff.length)throw Error('NO_CHANGE');
-  validate(p);
+  validate(p,knownMedia);
   return {operation:name,target,diff};
 }

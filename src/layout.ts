@@ -96,7 +96,7 @@ export function calculateLayout(p: LayoutProject): Nodes {
     const kids = list.filter(id => visible.has(id) && primary.get(id) === par);
     for (let i = 1; i < kids.length; i++) siblingOrder.push([kids[i - 1]!, kids[i]!]);
   }
-  return packTrees(nodes, blocks, blockOf, attractions, edges, siblingOrder, egoBlock);
+  return packTrees(nodes, blocks, blockOf, attractions, edges, siblingOrder, egoBlock, egoBlock !== undefined && p.view.filter === 'all');
 }
 
 function ranks(ids: string[], edges: Relationship[], reverse = false): Map<string, number> {

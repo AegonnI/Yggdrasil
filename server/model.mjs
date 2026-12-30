@@ -9,7 +9,7 @@ const mutableFields = {
   people: ['names','additionalNames','lifeStatus','sex','suffixMode','birth','death','biography','biographyHistory','biographyTabs','events','birthplace','residence','houseId','portraitId',...classificationFields],
   houses: ['name','color'], relationships: ['kind','parentId','childId','order','role'],
   descentLinks: ['ancestorId','descendantId'], marriages: ['partnerIds','start','end'],
-  media: ['title','caption','kind','personIds','authorIds','markers','archive'],
+  media: ['motion','title','caption','kind','personIds','authorIds','markers','archive'],
   species: ['name'], races: ['name','speciesId'],
 };
 const names = { people:'Люди', houses:'Дома', relationships:'Родители', descentLinks:'Потомки', marriages:'Браки', media:'Фото', species:'Виды', races:'Расы и породы', calendar:'Календарь', title:'Название' };
@@ -46,7 +46,7 @@ export function browserDraft(input, base) {
       const record = { ...originals.get(item.id), id:item.id };
       for (const field of mutableFields[key]) {
         if (olderBrowser && key==='people' && classificationFields.includes(field)) continue;
-        if (['biographyTabs','events','archive'].includes(field) && !Object.hasOwn(item,field)) continue;
+        if (['biographyTabs','events','archive','motion'].includes(field) && !Object.hasOwn(item,field)) continue;
         delete record[field];
         if (Object.hasOwn(item,field)) record[field]=item[field];
       }

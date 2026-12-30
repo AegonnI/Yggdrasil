@@ -40,7 +40,7 @@ try {
   await page.waitForLoadState('domcontentloaded');
   await page.locator('#open').click(); await page.locator('#open-other').click(); await page.waitForFunction(() => document.querySelector('#save-state').textContent === 'Проект открыт');
   assert.equal(await page.locator('#showMarriages').isChecked(), false); await page.locator('#preferences').click(); await page.locator('#showMarriages').check();
-  await page.locator('#fit').click(); data = await save();
+  await page.locator('#preferences').click(); await page.locator('#fit').click(); data = await save();
   assert.equal(data.view.nodes[partner].x - data.view.nodes[spouse].x, 290);
   await capture('layout-families.png'); await capture('layout-marriage-setting.png');
 

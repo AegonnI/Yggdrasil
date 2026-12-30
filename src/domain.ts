@@ -36,7 +36,7 @@ export const PERSON_FIELDS = {
 export interface Marriage { id: string; partnerIds: [string, string]; start?: PartialDate; end?: PartialDate }
 export interface PhotoMarker { personId: string; x: number; y: number; labelX?: number; labelY?: number }
 export interface LifeEvent { id: string; title: string; date: PartialDate; description?: string }
-export interface Media { archive?: { date?: PartialDate; source?: string }; id: string; dataUrl: string; title: string; caption: string; personIds: string[]; markers?: PhotoMarker[]; kind: 'portrait' | 'work' | 'document'; authorIds: string[] }
+export interface Media { motion?: "gif"|"webm"; poster?:string; archive?: { date?: PartialDate; source?: string }; id: string; dataUrl: string; title: string; caption: string; personIds: string[]; markers?: PhotoMarker[]; kind: 'portrait' | 'work' | 'document'; authorIds: string[] }
 export interface House { id: string; name: string; color: string }
 export interface Position { x: number; y: number; pinned: boolean }
 export interface Settings { suffixScope?: 'house' | 'project' | 'visible'; suffixAfterFamily?: boolean; showAdded?: boolean; yearsOnly: boolean; showPatronymic: boolean; showAge: boolean; showSuffix: boolean; showMarriages?: boolean; experimentalDesign?: boolean }
@@ -73,7 +73,7 @@ export interface Project {
   media: Media[]; marriages: Marriage[]; people: Person[]; relationships: Relationship[]; houses: House[]; view: View;
 }
 export function defaultView(): View {
-  return { uiFont: 'pt-serif', treeFont: true, nodes: {}, camera: { x: 80, y: 120, zoom: 1 }, settings: {
+  return { cardShape:'patronymic', ageBelowDates:true, jumpRelatives:true, uiFont: 'pt-serif', treeFont: true, nodes: {}, camera: { x: 80, y: 120, zoom: 1 }, settings: {
     yearsOnly: false, showPatronymic: true, showAge: true, showSuffix: true, showMarriages: true }, filter: 'all', layoutMode: 'basic', childOrder: {} };
 }
 export function newProject(): Project {

@@ -37,3 +37,7 @@ credentials.json
 secrets.json
 admin-access.json
 recent-projects.json
+
+mcp-access.json
+mcp-backups/
+mcp-audit.log

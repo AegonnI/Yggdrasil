@@ -84,6 +84,8 @@ async function replaceProject(source) {
     for (const photo of project.media) {
       const raw=photo.dataUrl.slice(photo.dataUrl.indexOf(',')+1), binary=Buffer.from(raw,'base64');
       const id=await savePhoto(store,Readable.from([binary]),{ bytes:binary.length,ffmpeg,imported:true });
+      delete photo.poster;
+      if(['gif','webm'].includes(store.photo(id)?.extension))photo.motion=store.photo(id).extension;
       files.push(id); mediaIds.set(photo.id,id); photo.id=id; photo.dataUrl=previewUrl(id);
     }
     for (const person of project.people) if (person.portraitId) person.portraitId=mediaIds.get(person.portraitId);

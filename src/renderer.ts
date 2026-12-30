@@ -1,3 +1,5 @@
+import {livePhoto,inspectMotion,poster} from './motion-media.js';
+import {houseCombo} from './house-combo.js';
 import { inspectChart, type ChartPoint } from './chart-inspector.js';
 import { historyEntries, siblingReview } from './history.js';
 import { renderFan } from './fan.js';
@@ -399,7 +401,7 @@ function renderInspector(): void {
   renderSpecies(p);
   renderRelativeCard($<HTMLButtonElement>('change-primary'), parent(project,p.id));
   renderRelativeCard($<HTMLButtonElement>('change-secondary'), secondaryParent(project,p.id));
-  $<HTMLSelectElement>('house').value = p.houseId ?? '';
+  $<HTMLSelectElement>('house').value = p.houseId ?? '';resetHouse(p.houseId??'');
   $('person-heading').textContent = displayName(p, project.view.settings, getSuffixes().get(p.id)) || 'Сведения о человеке';
 }
 function taxonomyOptions(selectId: string, entries: readonly {id: string; name: string}[], empty: string, selectedId?: string): void {
@@ -1037,10 +1039,13 @@ form.addEventListener('input', e => {
   if (!(e.target as HTMLElement).id.startsWith('house-')) markDraftDirty();
 });
 form.addEventListener('change', e => { const id = (e.target as HTMLElement).id; if (id === 'birth-era' || id === 'death-era') pendingDateEra = $<HTMLSelectElement>(id).value; if (!id.startsWith('parent-') && !id.startsWith('house-') && !['mother', 'parent-search', 'parent-house', 'parent-sex'].includes(id)) commitForm(); });
-$('add-house').addEventListener('click', () => {
+const resetHouse=houseCombo(()=>project.houses,id=>{
+  const field=$<HTMLSelectElement>('house'),old=field.value;field.value=id;
+  if(commitForm())return true;field.value=old;return false;
+},()=>{
   const name = input('house-name').value.trim(); if (!name || !selected || !commitForm()) return;
   if (!/^#[0-9a-f]{6}$/i.test(input('house-color').value)) { message('Цвет: # и шесть шестнадцатеричных цифр.', true); return; }
-  change(() => { const id = crypto.randomUUID(); project.houses.push({ id, name, color: input('house-color').value }); current()!.houseId = id; anchoredLayout(); }); input('house-name').value = '';
+  change(() => { const id = crypto.randomUUID(); project.houses.push({ id, name, color: input('house-color').value }); current()!.houseId = id; anchoredLayout(); }); resetHouse(current()?.houseId??'');
 });
 $('quick-cancel').addEventListener('click', cancelQuick);
 $('quick-apply').addEventListener('click', () => { if (commitQuick()) canvasElement.focus(); });
@@ -1350,7 +1355,7 @@ const dialog = $<HTMLDialogElement>('editor-dialog');
 let dialogHasDraft: (() => boolean) | undefined;
 let viewerBack: (() => void) | undefined;
 let dialogCleanup: (() => void) | undefined;
-function finishDialogContent(): void { galleryPreviews.pause(); const cleanup = dialogCleanup; dialogCleanup = undefined; cleanup?.(); }
+function finishDialogContent(): void { dialog.querySelectorAll('video').forEach(v=>v.pause()); galleryPreviews.pause(); const cleanup = dialogCleanup; dialogCleanup = undefined; cleanup?.(); }
 function closeDialog(): void {
   if (dialogCleanup && !commitForm()) return;
   if (dialogHasDraft?.() && !confirm('Закрыть окно без применения изменений?')) return;
@@ -1911,7 +1916,7 @@ function renderRelativeCard(card: HTMLButtonElement, id?: string, recent = false
     image.onload = () => drawPortrait(canvas.getContext('2d')!,image,frame,0,0,100);
     const thumbnail = recent ? window.desktop.cardImage?.(media, frame) : undefined;
     if (thumbnail) image.onerror = () => { image.onerror = null; image.src = media.dataUrl; };
-    image.src = thumbnail ?? media.dataUrl;
+    image.src = thumbnail ?? poster(media);
     card.prepend(canvas);
   }
 }
@@ -2079,20 +2084,24 @@ function marriageEditor(personId: string): void {
 async function readImage(file: File): Promise<string> {
   const type = /^image\/[a-z0-9][a-z0-9.+_-]*$/.test(file.type) ? file.type : 'application/octet-stream';
   const data = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = () => reject(new Error('Не удалось прочитать изображение')); reader.readAsDataURL(file.slice(0, file.size, type)); });
+  if(file.type==='video/webm'||/\.webm$/i.test(file.name))return data;
   const image = new Image(); image.src = data;
   try { await image.decode(); } catch { throw new Error('Не удалось открыть изображение. Проверьте, что файл читается.'); }
   return data;
 }
 function upload(personId?: string, portrait = false, category:Media['kind']='portrait'): void {
-  const file = document.createElement('input'); file.type = 'file'; file.accept = 'image/*';
+  const file = document.createElement('input'); file.type = 'file'; file.accept = portrait?'image/*':'image/*,video/webm,.webm';
   const originalProject = project;
   file.onchange = async () => { if (!file.files?.[0]) return; try {
     const source = file.files[0];
+    const motion=await inspectMotion(source);
+    if(portrait&&motion?.motion==='webm')throw Error('Видео доступно только в галерее.');
+
     if (window.desktop.uploadImage) message('Загружаю и проверяю оригинал…');
     const attachment = window.desktop.uploadImage ? await window.desktop.uploadImage(source)
       : { id:crypto.randomUUID(), dataUrl:await readImage(source) };
     if (project !== originalProject || (personId && !project.people.some(p => p.id === personId))) return;
-    const media: Media = { ...attachment, title: source.name, caption: '', kind: category, personIds: personId ? [personId] : [], authorIds: [] };
+    const media: Media = { ...attachment,...(motion?(window.desktop.uploadImage?{motion:motion.motion}:motion):{}), title: source.name, caption: '', kind: category, personIds: personId ? [personId] : [], authorIds: [] };
     change(() => { project.media.push(media); if (portrait && personId) setPortrait(project, personId, media.id); });
     if (portrait && personId) { message('Основное фото добавлено в карточку и галерею'); portraitEditor(personId, () => gallery(personId)); } else mediaEditor(media.id, personId);
   } catch (e) { message((e as Error).message, true); } }; file.click();
@@ -2188,7 +2197,7 @@ function imageButton(m: Media, back: () => void, rows: Media[] = [m], usePreview
     mediaViewer(m, restore, false, rows, back);
   });
   const img = document.createElement('img'); img.alt = m.title; img.decoding = 'async';
-  if (usePreview) galleryPreviews.observe(img,m);
+  if(m.motion)img.src=poster(m);else if (usePreview) galleryPreviews.observe(img,m);
   else { img.loading = 'lazy'; img.src = m.dataUrl; }
   open.className = 'image-button'; open.append(img); return open;
 }
@@ -2202,6 +2211,12 @@ function drawMarkers(layer: HTMLElement, markers: Media['markers'], onSelect?: (
 }
 function mediaViewer(m: Media, back: () => void, showMarkers = false, rows: Media[] = [m], rebuild = back) {
   const body = showDialog(m.title), viewport = document.createElement('div'), stage = document.createElement('div');
+  if(m.motion){
+    viewerBack=back;body.append(button('← Назад',back),livePhoto(m),document.createTextNode(m.caption));
+    if(window.desktop.originalImage){const a=document.createElement('a');a.href=window.desktop.originalImage(m.id);a.textContent='Скачать оригинал';body.append(a);}
+    if(!viewing)body.append(button('Редактировать',()=>mediaEditor(m.id,undefined,rebuild)));
+    return;
+  }
   const img = new Image(), pins = document.createElement('div');
   viewport.className = 'image-viewport'; stage.className = 'photo-stage'; pins.className = 'photo-markers'; pins.hidden = !showMarkers || !m.markers?.length;
   let zoom = 1;
@@ -2316,7 +2331,7 @@ function jumpToPerson(id: string, highlight = false, navigation = false): void {
 $('dialog-body').addEventListener('click', e => { const id = (e.target as HTMLElement).closest<HTMLElement>('[data-person]')?.dataset.person; if (id && project.people.some(p => p.id === id)) jumpToPerson(id); });
 function mediaEditor(id: string, personId?: string, back: () => void = () => gallery(personId)): void {
   const m = project.media.find(x => x.id === id); if (!m) return;
-  const body = showDialog('Изображение'), img = document.createElement('img'); img.src = m.dataUrl; img.alt = m.title; img.className = 'media-full';
+  const body = showDialog('Изображение'), img = document.createElement('img'); img.src = poster(m); img.alt = m.title; img.className = 'media-full';
   const title = document.createElement('input'); title.value = m.title; title.setAttribute('aria-label', 'Название изображения');
   const caption = document.createElement('textarea'); caption.value = m.caption; caption.setAttribute('aria-label', 'Подпись изображения'); caption.placeholder = 'Свободный текст. Добавьте ссылки на людей кнопкой ниже.';
   const kind = document.createElement('select'); kind.setAttribute('aria-label', 'Категория'); kind.add(new Option('Изображение человека / семейное фото', 'portrait')); kind.add(new Option('Работа (картина и т. п.)', 'work')); kind.add(new Option('Документ','document')); kind.value = m.kind;
@@ -2395,9 +2410,10 @@ function mediaEditor(id: string, personId?: string, back: () => void = () => gal
     const url=source.value.trim();
     if(url && (!/^https?:\/\//i.test(url) || !URL.canParse(url))) {error.textContent='Укажите адрес с http:// или https://';return false;}
     for (const match of caption.value.matchAll(/\[[^\]]*\]\(person:([^)]*)\)/g)) if (!project.people.some(p => p.id === match[1])) { message('Ссылка в подписи ведёт к отсутствующему человеку.', true); return false; } change(() => { if(date || url || m.archive) m.archive={date,source:url || undefined}; m.title = title.value; m.caption = caption.value; m.kind = kind.value as Media['kind']; m.personIds = depicted; m.markers = markers; m.authorIds = authors; for (const p of project.people) if (p.portraitId === m.id && (m.kind !== 'portrait' || !depicted.includes(p.id))) setPortrait(project, p.id); }); dialogHasDraft = undefined; return true; };
+  if(m.motion)body.append(livePhoto(m));
   body.append(layout, title, kind, when.root, source, caption, error, picker.root, reassign, button('Вставить ссылку в текст', () => { const p = project.people.find(x => x.id === picker.select.value); if (p) { const name = (displayName(p, project.view.settings, getSuffixes().get(p.id)) || 'человек').replace(/[\[\]]/g, ''); caption.setRangeText(`[${name}](person:${p.id})`, caption.selectionStart, caption.selectionEnd, 'end'); caption.focus(); } }), button('Отметить изображённого', () => { if (picker.select.value && !depicted.includes(picker.select.value)) depicted.push(picker.select.value); draw(); }), button('Отметить автора работы', () => { if (picker.select.value && !authors.includes(picker.select.value)) authors.push(picker.select.value); if(kind.value!=='document') kind.value = 'work'; draw(); }),
     button('Сохранить изображение', () => { if (apply()) back(); }),
-    button('Основное фото выбранного человека', () => { const who = picker.select.value || personId; if (!who || kind.value !== 'portrait') { message('Выберите человека и категорию изображения человека.', true); return; } if (!depicted.includes(who)) depicted.push(who); if (!apply()) return; change(() => { setPortrait(project, who, m.id); }); portraitEditor(who); }),
+    button('Основное фото выбранного человека', () => { const who = picker.select.value || personId; if (m.motion==='webm'||!who || kind.value !== 'portrait') { message('Выберите человека и категорию изображения человека.', true); return; } if (!depicted.includes(who)) depicted.push(who); if (!apply()) return; change(() => { setPortrait(project, who, m.id); }); portraitEditor(who); }),
     button('Удалить изображение', () => { if (!confirm('Удалить изображение из галереи и карточек? Можно отменить.')) return; change(() => { project.media = project.media.filter(x => x.id !== id); for (const p of project.people) if (p.portraitId === id) setPortrait(project, p.id); }); dialogHasDraft = undefined; back(); })); draw();
 }
 $('parent-density').onclick = () => {

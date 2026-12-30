@@ -2,13 +2,16 @@ import { createReadStream, createWriteStream } from 'node:fs';
 import { open, rename, stat, statfs, unlink } from 'node:fs/promises';
 import { pipeline } from 'node:stream/promises';
 import { Transform } from 'node:stream';
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
+import {dirname} from 'node:path';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { HttpError } from './http.mjs';
 
 export const MAX_PHOTO=500*1024*1024;
-const formats={ jpg:['jpeg_pipe','mjpeg'], png:['png_pipe','png'], webp:['webp_pipe','webp'] };
+const formats={ gif:['gif','gif'],webm:['matroska',null], jpg:['jpeg_pipe','mjpeg'], png:['png_pipe','png'], webp:['webp_pipe','webp'] };
 export const originalPath=(store,id)=>join(store.pictures,`${id}.original`);
 export const previewPath=(store,id)=>join(store.pictures,`${id}.png`);
 const thumbnailPath=(store,id)=>join(store.pictures,`${id}.card.webp`);
@@ -27,6 +30,8 @@ async function format(path) {
   const fd=await open(path,'r');
   const bytes=Buffer.alloc(12);
   try { await fd.read(bytes,0,bytes.length,0); } finally { await fd.close(); }
+  if (['GIF87a','GIF89a'].includes(bytes.toString('ascii',0,6))) return 'gif';
+  if(bytes.readUInt32BE(0)===0x1a45dfa3)return 'webm';
   if (bytes.subarray(0,3).equals(Buffer.from([0xff,0xd8,0xff]))) return 'jpg';
   if (bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))) return 'png';
   if (bytes.toString('ascii',0,4)==='RIFF' && bytes.toString('ascii',8,12)==='WEBP') return 'webp';
@@ -36,7 +41,7 @@ async function makePreview(input,output,kind,ffmpeg,signal,thumbnail=false) {
   const [mux,codec]=formats[kind];
   const limit=thumbnail ? 512 : 1800;
   const worker=spawn(ffmpeg,['-hide_banner','-loglevel','error','-xerror','-max_alloc','268435456',
-    '-protocol_whitelist','pipe','-f',mux,'-c:v',codec,'-threads','1','-max_pixels','100000000',
+    '-protocol_whitelist','pipe','-f',mux,...(codec?['-c:v',codec]:[]),'-threads','1','-max_pixels','100000000',
     '-i','pipe:0','-map','0:v:0','-map_metadata','-1','-frames:v','1','-filter_threads','1',
     '-vf',`scale='min(${limit},iw)':'min(${limit},ih)':force_original_aspect_ratio=decrease`,'-threads','1','-f','image2pipe',
     ...(thumbnail ? ['-c:v','libwebp','-quality','82'] : ['-c:v','png']),'pipe:1'],
@@ -97,10 +102,22 @@ export async function savePhoto(store,stream,{ owner=null,bytes,ffmpeg,signal,im
   try {
     await pipeline(stream,boundedBytes(bytes,total=>total!==bytes ? new Error('Размер файла не совпал.') : undefined),createWriteStream(temporary,{ flags:'wx' }),{ signal });
     const kind=await format(temporary);
+    if(kind==='gif'||kind==='webm'){
+      if(bytes>20*1024**2)throw new HttpError(413,'Максимум 20 МиБ.');
+      const probe=dirname(ffmpeg)==='.'?'ffprobe':join(dirname(ffmpeg),process.platform==='win32'?'ffprobe.exe':'ffprobe');
+      try{
+        const {stdout}=await promisify(execFile)(probe,['-v','error','-protocol_whitelist','file','-max_alloc','134217728',
+          '-f',formats[kind][0],'-show_entries','stream=codec_name,codec_type,width,height:format=duration','-of','json',temporary],
+          {windowsHide:true,timeout:12000,maxBuffer:64000,signal});
+        const info=JSON.parse(stdout), v=info.streams.find(x=>x.codec_type==='video');
+        if(!v||!(v.width>0&&v.height>0)||Math.max(v.width,v.height)>1920||v.width*v.height>2073600||
+           (kind==='webm'&&(!['vp8','vp9'].includes(v.codec_name)||!(+info.format.duration>0&&+info.format.duration<=30))))throw Error();
+      }catch{throw new HttpError(415,'Проверьте размер и формат GIF или WebM (VP8/VP9 до 30 с).');}
+    }
     if (kind) {
       try { await makePreview(temporary,rendered,kind,ffmpeg,signal); }
-      catch(error) { if (!imported || error.status===503) throw error; await unlink(rendered).catch(()=>{}); }
-    } else if (!imported) throw new HttpError(415,'Поддерживаются JPEG, PNG и WebP.');
+      catch(error) { if (!imported || kind==='gif'||kind==='webm'||error.status===503) throw error; await unlink(rendered).catch(()=>{}); }
+    } else if (!imported) throw new HttpError(415,'Поддерживаются JPEG, PNG, GIF, WebP и WebM.');
     await rename(temporary,original);
     store.db.prepare('UPDATE photos SET extension=? WHERE id=?').run(kind ?? 'bin',id);
     store.readyPhoto(id);

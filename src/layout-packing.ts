@@ -31,7 +31,7 @@ function median(values: { value: number; weight: number }[]): number {
  * Profiles reserve cards and internal line corridors, including holes between
  * siblings. Disconnected families retain separate horizontal spans. */
 export function packTrees(local: Readonly<LayoutNodes>, blocks: LayoutBlock[], blockOf: Map<string, number>, links: LayoutLink[],
-  internalEdges: { parentId: string; childId: string }[], siblingOrder: [string, string][], ego?: number): LayoutNodes {
+  internalEdges: { parentId: string; childId: string }[], siblingOrder: [string, string][], ego?: number, alignHouses = false): LayoutNodes {
   const contacts = blocks.map(() => new Map<number, number>()), incident = blocks.map(() => [] as LayoutLink[]);
   for (const link of links) {
     const a = blockOf.get(link.a)!, b = blockOf.get(link.b)!; if (a === b) continue;
@@ -45,7 +45,11 @@ export function packTrees(local: Readonly<LayoutNodes>, blocks: LayoutBlock[], b
     for (let i = 0; i < group.length; i++) for (const next of contacts[group[i]!]!.keys()) if (!seen.has(next)) { seen.add(next); group.push(next); }
     groups.push(group);
   }
-  const compactGroups = new Set(groups.filter(group => group.length <= 160 && group.reduce((sum, b) => sum + blocks[b]!.ids.length, 0) <= 5000));
+  const compactGroups = new Set(groups.filter(group => {
+    const size = group.reduce((sum, b) => sum + blocks[b]!.ids.length, 0);
+    // Keep contour packing for fragmented families within the existing work budget.
+    return size <= 5000 && (group.length <= 160 || (alignHouses && group.length * size <= 400000));
+  }));
   const compactBlocks = new Set([...compactGroups].flat());
   const profiles = blocks.map(() => new Map() as Profile);
   const add = (b: number, row: number, left: number, right: number) => {
@@ -85,7 +89,7 @@ export function packTrees(local: Readonly<LayoutNodes>, blocks: LayoutBlock[], b
       }
       return right - left + (bottom - top) * STEP_Y;
     };
-    const bestPosition = (b: number): { offset: Offset; cost: (offset: Offset) => number } => {
+    const targetsFor = (b: number) => {
       const targets: { x: number; row: number; weight: number; parent: boolean; ownParent: boolean }[] = [];
       for (const link of incident[b]!) {
         const ownParent = blockOf.get(link.a) === b, own = ownParent ? link.a : link.b, other = ownParent ? link.b : link.a;
@@ -94,6 +98,10 @@ export function packTrees(local: Readonly<LayoutNodes>, blocks: LayoutBlock[], b
           row: offset.row + (local[other]!.y - local[own]!.y + (ownParent ? -link.dy : link.dy)) / STEP_Y,
           weight: link.weight, parent: !!link.parent, ownParent });
       }
+      return targets;
+    };
+    const bestPosition = (b: number) => {
+      const targets = targetsFor(b);
       const cost = (offset: Offset) => targets.reduce((sum, t) => {
         const vertical = (offset.row - t.row) * STEP_Y;
         // Prefer a normal downward link. Contradictory cross-tree links use the
@@ -141,7 +149,24 @@ export function packTrees(local: Readonly<LayoutNodes>, blocks: LayoutBlock[], b
     };
     let fallbackX = 0;
     for (const b of order) {
-      offsets.set(b, compact && b !== anchor ? bestPosition(b).offset : { x: fallbackX, row: 0 }); fallbackX += blocks[b]!.width + TREE_GAP;
+      if (compact && b !== anchor) offsets.set(b, bestPosition(b).offset);
+      else {
+        // Large groups keep disjoint horizontal spans. Solve only the translation
+        // in rows, relative to already placed endpoints, never to the global top.
+        let row = 0;
+        if (alignHouses && b !== anchor) {
+          const targets = targetsFor(b);
+          let low = -Infinity, high = Infinity;
+          for (const t of targets) if (t.parent) {
+            if (t.ownParent) high = Math.min(high, t.row);
+            else low = Math.max(low, t.row);
+          }
+          row = median(targets.map(t => ({value:t.row, weight:t.weight})));
+          if (low <= high) row = Math.max(low, Math.min(high, row));
+        }
+        offsets.set(b, {x:fallbackX, row});
+      }
+      fallbackX += blocks[b]!.width + TREE_GAP;
     }
     if (compact && group.length <= 80) for (let pass = 0; pass < 4; pass++) {
       let changed = false;

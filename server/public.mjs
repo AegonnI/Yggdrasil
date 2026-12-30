@@ -27,7 +27,7 @@ const html=schema.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/,'')
   .replace('<link rel="stylesheet" href="styles.css">','<link rel="stylesheet" href="styles.css">\n  <link rel="stylesheet" href="/server/web/mobile.css">')
   .replace('src="dist/renderer.js"','src="/server/web/bridge.js"')
   .replace('>Моё семейное дерево</span>','>Family</span>')
-  .replace(/Локальный проект · [0-9.]+/,'Иггдрасиль · 0.9.10 / сервер 0.0.4.8');
+  .replace(/Локальный проект · [0-9.]+/,'Иггдрасиль · 0.9.11 / сервер 0.0.4.9');
 const guests=new Set(['waiting','revoked']);
 const authCookie='ygg_family';
 let uploading=false, closing=false;
@@ -56,7 +56,7 @@ const service=createServer({ maxHeaderSize:16*1024, headersTimeout:12_000, reque
   requestLimiter(req.socket.remoteAddress);
   const member=store.session(credentials(req));
   if (open && path==='/assets/yggdrasil.svg') return file(req,res,join(root,'assets','yggdrasil.svg'));
-  if (open && path==='/health') return send(res,200,{ alive:true,application:'0.9.10',server:'0.0.4.8' });
+  if (open && path==='/health') return send(res,200,{ alive:true,application:'0.9.11',server:'0.0.4.9' });
   if (open && path==='/') return file(req,res,join(site,'login.html'));
   if (open && path==='/api/session') return send(res,200,status(member));
   if (!open) {
@@ -132,10 +132,14 @@ const service=createServer({ maxHeaderSize:16*1024, headersTimeout:12_000, reque
       log('Сохранён оригинал фотографии.'); return send(res,201,{ id,dataUrl:previewUrl(id) });
     } finally { uploading=false; }
   }
-  const photo=/^\/api\/media\/([a-f\d-]{36})\/(preview|original|thumbnail)$/.exec(path);
+  const photo=/^\/api\/media\/([a-f\d-]{36})\/(preview|original|thumbnail|motion)$/.exec(path);
   if (open && photo) {
     const [,id,kind]=photo, info=store.canReadPhoto(id,member.member);
     if (!info) throw new HttpError(404,'Фото не найдено.');
+    if(kind==='motion'){
+      if(!['gif','webm'].includes(info.extension))throw new HttpError(404,'Нет анимации.');
+      return file(req,res,originalPath(store,id),{'Content-Type':info.extension==='gif'?'image/gif':'video/webm'});
+    }
     if (kind==='original') return file(req,res,originalPath(store,id),{
       'Content-Type':'application/octet-stream','Content-Disposition':`attachment; filename="photo-${id}.${info.extension}"`
     });

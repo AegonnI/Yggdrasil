@@ -1,6 +1,7 @@
 import type { Project, Person, PartialDate } from './domain.js';
 import { branch, historyEntries, mediaPeople } from './history.js';
 import { formatDate } from './dates.js';
+import {livePhoto,poster} from './motion-media.js';
 import { markdown } from './markdown.js';
 
 function node<K extends keyof HTMLElementTagNameMap>(tag:K,text='') {
@@ -28,7 +29,10 @@ export function previewBook(body:HTMLElement, project:Project, picker:{root:HTML
     check(sections,key,text);
   const print=node('button',save?'Сохранить PDF':'Печать или PDF'), status=node('span');
   print.className='primary'; status.setAttribute('role','status');
-  body.append(picker.root,scope,sections,materials,print,status,paper);
+  const style=node('select');style.setAttribute('aria-label','Оформление книги');
+  style.add(new Option('Классическая книга','classic'));style.add(new Option('Газетная вырезка','news'));
+  style.onchange=()=>{paper.classList.toggle('newspaper',style.value==='news');draw(false);};
+  body.append(picker.root,scope,style,sections,materials,print,status,paper);
   const relatives=new Map<string,string[]>();
   function link(id:string,relation:string,other:string) {
     const rows=relatives.get(id) ?? [];
@@ -51,6 +55,7 @@ export function previewBook(body:HTMLElement, project:Project, picker:{root:HTML
     if(!root) return;
     const ids=branch(project,root.id,scope.value);
     const cover=node('section'); cover.className='book-cover';
+    if(style.value==='news')cover.append(node('strong','Вестник рода'));
     cover.append(node('h1',project.title),node('p',name(root)));
     const toc=node('ol'); paper.append(cover,node('h2','Оглавление'),toc);
     function chapter(title:string) {
@@ -83,8 +88,8 @@ export function previewBook(body:HTMLElement, project:Project, picker:{root:HTML
         if(!include('media:'+m.id,title) || omitted.has(docs?'docs':'images')) continue;
         allowed.add(m.id);
         section ??=chapter(docs?'Документы':'Фотографии и работы');
-        const image=node('img'); image.loading='lazy'; image.alt=title; image.src=m.dataUrl;
-        const figure=node('figure'); figure.append(image,node('figcaption',[title,date(m.archive?.date)].filter(Boolean).join(' — ')));
+        const image=node('img'); image.loading='lazy'; image.alt=title; image.src=poster(m);
+        const figure=node('figure'); figure.append(m.motion?livePhoto(m):image,node('figcaption',[title,date(m.archive?.date)].filter(Boolean).join(' — ')));
         section.append(figure,prose(m.caption));
         if(m.archive?.source) section.append(node('p',m.archive.source));
       }
@@ -105,6 +110,11 @@ export function previewBook(body:HTMLElement, project:Project, picker:{root:HTML
   print.onclick=async()=>{
     print.disabled=true; status.textContent='Подготовка страниц…';
     const copy=paper.cloneNode(true) as HTMLElement; copy.id='print-book';
+    copy.querySelectorAll('.live-photo').forEach((frame,i)=>{
+      const img=frame.querySelector('img')!;
+      img.hidden=false;img.src=paper.querySelectorAll<HTMLImageElement>('.live-photo img')[i]!.dataset.poster!;
+      frame.replaceWith(img);
+    });
     document.body.append(copy);
     try {
       await Promise.all(Array.from(copy.querySelectorAll('img'),img=>{img.loading='eager';return img.decode();}));

@@ -66,7 +66,8 @@ export function installMobileTree() {
   function open(panel, opener) {
     if (!mobileViewport.matches || dialog.open) return;
     dialog.dataset.panel = panel;
-    title.textContent = panel === 'menu' ? 'Инструменты' : 'Карточка человека';
+    title.textContent = panel === 'menu' ? 'Инструменты' : 'Редактирование';
+    title.hidden = panel === 'person';
     const elements = panels[panel].map(element => {
       if (element.matches('.tools') && document.body.classList.contains('viewing') && !matchMedia('(max-height:520px)').matches) {
         return document.getElementById('relatives-panel');

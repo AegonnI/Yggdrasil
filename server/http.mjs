@@ -16,7 +16,7 @@ export function protect(response) {
   response.setHeader('Referrer-Policy','no-referrer');
   response.setHeader('Cross-Origin-Resource-Policy','same-origin');
   response.setHeader('X-Frame-Options','DENY');
-  response.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+  response.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
 }
 export function send(response,status,data) {
   response.writeHead(status,{ 'Content-Type':'application/json; charset=utf-8' }); response.end(JSON.stringify(data));

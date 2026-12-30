@@ -52,11 +52,12 @@ function flush() {
 }
 function restore(project) {
   const prefs=soft(()=>JSON.parse(localStorage.getItem(preferencesKey(project.id))));
-  if (prefs?.schemaVersion!==1) return project;
+  if (prefs?.schemaVersion!==1) { project.view={...defaultView(),...project.view}; return project; }
   const original=project.view, saved=prefs.view;
   const stored=prefs.legacyPortraits ?? Object.fromEntries(project.people.flatMap(({id,portraitId})=>
     saved?.portraits?.[id] && portraitId ? [[id,{ photo:portraitId,frame:saved.portraits[id] }]] : []));
   keepLegacyPortraits(project,stored,workspace.status!=='pending');
+  if(!saved)project.view={...defaultView(),...project.view};
   if (saved) {
     const ids=new Set(project.people.map(p=>p.id)), houses=new Set(project.houses.map(h=>h.id));
     const trim=map=>Object.fromEntries(Object.entries(map ?? {}).filter(([id])=>ids.has(id)));

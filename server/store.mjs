@@ -112,6 +112,7 @@ export class Store {
       if (previous.id!==latest.id) throw new ConflictError('Опубликован новый проект. Обновите дерево.');
       const submitted=browserDraft(project,previous), previousIds=new Set(previous.media.map(m=>m.id));
       for (const photo of submitted.media) if (!previousIds.has(photo.id) && this.photo(photo.id)?.owner!==member) throw new Error('Фото принадлежит другому пользователю.');
+      for(const m of submitted.media)if(m.motion&&this.photo(m.id)?.extension!==m.motion)throw Error('Неверный тип оригинала.');
       validateShared(submitted);
       const base=accepted ? latest : previous;
       const draft=accepted ? mergeProject(previous,submitted,latest) : submitted;
